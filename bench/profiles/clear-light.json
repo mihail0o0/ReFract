@@ -1,11 +1,11 @@
 {
-  "bezel": 16,
-  "refraction": 4,
-  "profile": 5.800000000000001,
+  "bezel": 19.5,
+  "refraction": 38,
+  "profile": 2.4,
   "chromatic": 0.05,
   "blur": 2,
-  "saturation": 1.1,
-  "brightness": 1.05,
+  "saturation": 0.8,
+  "brightness": 1.1500000000000001,
   "rim": 0.5,
   "rimAngle": 0,
   "rimSharpness": 1,
@@ -13,9 +13,11 @@
   "rimWhite": 0.6,
   "rimDirection": 0,
   "glow": 0,
-  "tintAmount": 0.03,
+  "tintAmount": 0,
+  "gloss": 0,
+  "ambient": 0,
+  "smoothing": 0.6,
   "shadowOpacity": 0,
   "shadowBlur": 32,
-  "shadowY": 4,
-  "smoothing": 0.6
+  "shadowY": 4
 }

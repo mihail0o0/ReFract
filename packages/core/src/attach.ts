@@ -135,7 +135,19 @@ function buildFilter(
   }
 
   add('feColorMatrix', { in: 'refr', type: 'saturate', values: p.saturation, result: 'sat' });
-  add('feComponentTransfer', { in: 'sat', result: 'lit' }, rgb({ type: 'linear', slope: p.brightness }));
+  add('feComponentTransfer', { in: 'sat', result: p.ambient > 0 ? 'lit0' : 'lit' }, rgb({ type: 'linear', slope: p.brightness }));
+  if (p.ambient > 0) {
+    // Ambient: a very wide, soft average of the backdrop's colours mixed in, so
+    // dark/empty areas of the glass pick up the surrounding hues (Apple's dark
+    // glass reads warm brown over colourful content, never flat black).
+    const r = Math.max(8, Math.min(w, h) / 3);
+    add('feGaussianBlur', { in: 'lit0', stdDeviation: r, result: 'ambBlur' });
+    // Edges blur in transparency; forcing alpha to 1 leaves the true average colour.
+    add('feComponentTransfer', { in: 'ambBlur', result: 'ambOpaque' }, [['feFuncA', { type: 'linear', slope: 0, intercept: 1 }]]);
+    // Averaging washes colour out; push it back so the wash stays a hue, not grey.
+    add('feColorMatrix', { in: 'ambOpaque', type: 'saturate', values: 2, result: 'amb' });
+    add('feComposite', { in: 'lit0', in2: 'amb', operator: 'arithmetic', k2: 1 - p.ambient, k3: p.ambient, result: 'lit' });
+  }
 
   // Rim: the backdrop's own colour, made vivid and lifted toward white, along a thin line.
   add('feImage', { href: maps.spec, x: 0, y: 0, width: w, height: h, preserveAspectRatio: 'none', result: 'spec' });

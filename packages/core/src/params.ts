@@ -46,6 +46,11 @@ export interface GlassParams {
    */
   gloss: number;
   /**
+   * Ambient colour (0–1): mixes in a very wide blur of the backdrop so the
+   * glass carries the average colour around it, as Apple's dark glass does.
+   */
+  ambient: number;
+  /**
    * Corner smoothing (0–1), like Figma's: iOS-style continuous corners that
    * start curving earlier along each side. Apple ≈ 0.6. Needs CSS
    * `corner-shape` (Chromium); elsewhere corners stay plain. 0 = off.
@@ -84,6 +89,7 @@ export const DEFAULT_PARAMS: Readonly<GlassParams> = {
   tint: null,
   tintAmount: 0.12,
   gloss: 0,
+  ambient: 0,
   smoothing: 0,
   // Measured on Apple's regular glass: ~6–7% darker just below, gone by ~35pt.
   shadowOpacity: 0.12,
@@ -117,6 +123,7 @@ export const PARAM_SCHEMA: readonly ParamSpec[] = [
   { key: 'rimDirection', label: 'Rim direction', min: 0, max: 1, step: 0.01, group: 'surface' },
   { key: 'glow', label: 'Inner glow', min: 0, max: 1, step: 0.01, group: 'surface' },
   { key: 'gloss', label: 'Gloss', min: 0, max: 1.5, step: 0.01, group: 'surface' },
+  { key: 'ambient', label: 'Ambient colour', min: 0, max: 1, step: 0.01, group: 'optics' },
   { key: 'smoothing', label: 'Corner smoothing', min: 0, max: 1, step: 0.01, group: 'surface' },
   { key: 'tintAmount', label: 'Tint amount', min: 0, max: 1, step: 0.01, group: 'surface' },
   { key: 'shadowOpacity', label: 'Shadow opacity', min: 0, max: 0.4, step: 0.005, group: 'surface' },
@@ -136,18 +143,19 @@ const REGULAR_LIGHT: Partial<GlassParams> = {
   rim: 0.45, rimAngle: 0, rimSharpness: 1.5, rimWidth: 1.5, rimWhite: 0.8, rimDirection: 0,
   glow: 0, tintAmount: 0.7, smoothing: 0.6, shadowOpacity: 0.12, shadowBlur: 32, shadowY: 4,
 };
-// Dark keeps a stronger rim: Apple's dark rim is clearly visible, never clipped.
+// Dark: the backdrop dimmed (not greyed) plus a wide ambient colour wash, so it
+// reads warm over colourful content like Apple's. Tuned on the bench (81 → 88).
 const REGULAR_DARK: Partial<GlassParams> = {
-  ...REGULAR_LIGHT, saturation: 0.9, brightness: 1, rim: 1.4, rimSharpness: 1, rimWhite: 0.2,
-  tintAmount: 0.5, shadowOpacity: 0.2,
+  ...REGULAR_LIGHT, saturation: 1.3, brightness: 0.6, rim: 0.5, rimSharpness: 2.1, rimWhite: 0.7,
+  tintAmount: 0.4, ambient: 0.4, shadowOpacity: 0.2,
 };
 const REGULAR: Preset = { light: REGULAR_LIGHT, dark: REGULAR_DARK };
 
 // Clear glass (`.glassEffect(.clear)`): nearly no frosting, no shadow.
 const CLEAR_LIGHT: Partial<GlassParams> = {
-  bezel: 16, refraction: 4, profile: 5.8, chromatic: 0.05, blur: 2, saturation: 1.1, brightness: 1.05,
+  bezel: 19.5, refraction: 38, profile: 2.4, chromatic: 0.05, blur: 2, saturation: 0.8, brightness: 1.15,
   rim: 0.5, rimAngle: 0, rimSharpness: 1, rimWidth: 1, rimWhite: 0.6, rimDirection: 0,
-  glow: 0, tintAmount: 0.03, smoothing: 0.6, shadowOpacity: 0,
+  glow: 0, tintAmount: 0, smoothing: 0.6, shadowOpacity: 0,
 };
 
 // Control Center look: clear, whole-shape lens, light from top-left, glossy bead edge.

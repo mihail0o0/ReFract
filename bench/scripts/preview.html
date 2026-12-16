@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReFract vs Apple liquid glass</title>
+<meta name="claude:search" content="A side-by-side preview comparing Apple's iOS 26 liquid glass, captured in the iOS Simulator, with ReFract's web recreation on identical test scenes. Each test has a swipe slider and a similarity score, and a live section lets you drag the web glass over colourful backgrounds. Looks like a lab report or before/after gallery.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1217);--ink:light-dark(#10131a,#e9ecf2);--soft:light-dark(#5b6170,#9aa1b0);--line:light-dark(#e4e6eb,#262b35);--red:light-dark(#c1121f,#ff5a64);--blue:light-dark(#0b4f8a,#6fb0ff);--card:light-dark(#f6f7f9,#161a21)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Literata,Georgia,serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:28px 20px 80px}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;font-weight:600;margin:0 0 12px;max-width:16ch}
+h2{font-size:30px;line-height:1.1;font-weight:600;margin:56px 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.soft{color:var(--soft);font-size:14px}
+.top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px;align-items:center}
+@media(max-width:860px){.top{grid-template-columns:minmax(0,1fr)}}
+.big{font-size:64px;font-weight:600;line-height:1;color:var(--red)}
+.big small{font-size:22px;color:var(--soft);font-weight:400}
+.cmp{position:relative;border-radius:14px;overflow:hidden;background:#000;user-select:none;touch-action:pan-y}
+.cmp img{display:block;width:100%;height:auto}
+.cmp .a{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cmp .h{position:absolute;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 0 1px #0004;pointer-events:none}
+.cmp .h::after{content:'';position:absolute;top:50%;left:50%;width:30px;height:30px;margin:-15px;border-radius:50%;background:#fff;box-shadow:0 2px 8px #0005}
+.cmp input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+.cmp .tag{position:absolute;top:10px;font:600 12px/1 system-ui,sans-serif;color:#fff;background:#000a;padding:5px 8px;border-radius:6px;pointer-events:none}
+.cmp .tl{left:10px}.cmp .tr{right:10px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.pair figure{margin:0}.pair img{display:block;width:100%;border-radius:10px}
+.pair figcaption{font:600 12px/1.6 system-ui,sans-serif;color:var(--soft)}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:6px 0 10px}
+.bar i{display:block;height:100%;background:var(--red)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:28px;margin-top:22px}
+@media(max-width:420px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card h3{font-size:19px;margin:0;line-height:1.25}
+.row{display:flex;gap:12px;justify-content:space-between;align-items:baseline;flex-wrap:wrap}
+.score{font:600 20px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:10px}
+.seg button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border:0;background:none;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.live{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:24px;margin-top:18px}
+@media(max-width:860px){.live{grid-template-columns:minmax(0,1fr)}}
+#stage{position:relative;height:520px;border-radius:16px;overflow:hidden;background-size:cover;background-position:center}
+#glass{position:absolute;left:60px;top:150px;width:320px;height:200px;border-radius:32px;cursor:grab;touch-action:none;display:grid;place-items:center;font:600 17px system-ui,sans-serif;color:#0009}
+#glass.pill{width:240px;height:64px;border-radius:32px}
+#glass.dark{color:#fffa}
+label{display:block;font-size:14px;color:var(--soft);margin:12px 0 4px}
+select{font:inherit;font-size:16px;width:100%;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.note{background:var(--card);border-radius:12px;padding:12px 14px;font-size:14px;margin-top:14px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <section class="top">
+    <div>
+      <h1>How close is our glass to Apple's?</h1>
+      <p>Left of the slider is Apple's real liquid glass, captured in the iOS 26 Simulator. Right of it is ReFract, rendered in Chromium over the exact same background and shape.</p>
+      <div class="big" id="mean"></div>
+      <p class="soft">Average similarity across all tests (100 = identical). <span id="built"></span></p>
+    </div>
+    <div class="cmp" id="hero"></div>
+  </section>
+
+  <h2>Every test</h2>
+  <p class="soft">Drag across any image to swipe between Apple and ours, or switch to side by side.</p>
+  <div class="seg" role="group" aria-label="Comparison mode">
+    <button id="m-swipe" aria-pressed="true">Swipe</button>
+    <button id="m-side" aria-pressed="false">Side by side</button>
+  </div>
+  <div class="grid" id="grid"></div>
+
+  <h2>Try ours live</h2>
+  <p class="soft">Drag the glass around. This is the current library, running in your browser.</p>
+  <div class="live">
+    <div id="stage"><div id="glass">ReFract</div></div>
+    <div>
+      <label for="bg">Background</label>
+      <select id="bg"><option value="stripes">Stripes</option><option value="blobs">Blobs</option><option value="text">Text</option><option value="grid">Grid</option></select>
+      <label for="shape">Shape</label>
+      <select id="shape"><option value="panel">Panel</option><option value="pill">Pill</option></select>
+      <label for="look">Look</label>
+      <select id="look"><option value="regular-light">Regular, light</option><option value="regular-dark">Regular, dark</option><option value="clear-light">Clear</option></select>
+      <div class="note" id="tier"></div>
+    </div>
+  </div>
+</main>
+<script src="core.js"></script>
+<script>
+{
+/*DATA*/
+const $ = (i) => document.getElementById(i);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+let mode = 'swipe';
+
+$('mean').innerHTML = `${DATA.mean.toFixed(1)}<small> / 100</small>`;
+$('built').textContent = `Built ${DATA.built} UTC.`;
+
+const swipe = (id) => `<img src="img/${id}-ours.webp" alt="ReFract">
+  <img class="a" src="img/${id}-apple.webp" alt="Apple" style="clip-path:inset(0 50% 0 0)">
+  <div class="h" style="left:50%"></div><span class="tag tl">Apple</span><span class="tag tr">ReFract</span>
+  <input type="range" min="0" max="100" value="50" aria-label="Swipe between Apple and ReFract">`;
+const side = (id) => `<div class="pair"><figure><img src="img/${id}-apple.webp" alt="Apple"><figcaption>Apple</figcaption></figure>
+  <figure><img src="img/${id}-ours.webp" alt="ReFract"><figcaption>ReFract</figcaption></figure></div>`;
+
+function wire(root) {
+  const input = root.querySelector('input');
+  if (!input) return;
+  input.addEventListener('input', () => {
+    root.querySelector('.a').style.clipPath = `inset(0 ${100 - input.value}% 0 0)`;
+    root.querySelector('.h').style.left = `${input.value}%`;
+  });
+}
+
+function render() {
+  $('grid').innerHTML = DATA.rows.map((r) => `<article class="card">
+    <div class="row"><h3>${esc(r.title)}</h3><span class="score">${r.score.toFixed(1)}</span></div>
+    <div class="bar"><i style="width:${r.score.toFixed(1)}%"></i></div>
+    <div class="${mode === 'swipe' ? 'cmp' : ''}">${mode === 'swipe' ? swipe(r.id) : side(r.id)}</div>
+    <p class="soft" style="margin-top:8px">${esc(r.meta)} · edge ${r.edge.toFixed(2)} · interior ${r.interior.toFixed(2)} SSIM</p>
+  </article>`).join('');
+  document.querySelectorAll('#grid .cmp').forEach(wire);
+}
+const first = DATA.rows[0];
+$('hero').innerHTML = swipe(first.id);
+wire($('hero'));
+render();
+for (const [id, m] of [['m-swipe', 'swipe'], ['m-side', 'side']]) {
+  $(id).addEventListener('click', () => {
+    mode = m;
+    $('m-swipe').setAttribute('aria-pressed', String(m === 'swipe'));
+    $('m-side').setAttribute('aria-pressed', String(m === 'side'));
+    render();
+  });
+}
+
+// ---- live demo ----
+const glass = $('glass');
+const chromium = !!navigator.userAgentData?.brands?.some((b) => b.brand === 'Chromium') && CSS.supports('backdrop-filter', 'blur(1px)');
+const tier = chromium ? 'full' : 'lite';
+$('tier').textContent = chromium
+  ? 'Your browser runs the full version (real refraction).'
+  : 'Your browser gets the lite fallback (no refraction yet; it is still being built). Open this page in Chrome, Edge or Arc to see the full version.';
+const look = () => {
+  const k = $('look').value;
+  return { ...(DATA.profiles[k] || {}), theme: k.endsWith('dark') ? 'dark' : 'light', tier };
+};
+const inst = window.RefractCore ? RefractCore.attach(glass, look()) : null;
+const setBg = () => { $('stage').style.backgroundImage = `url(img/bg-${$('bg').value}.webp)`; };
+setBg();
+$('bg').addEventListener('change', setBg);
+$('shape').addEventListener('change', () => { glass.classList.toggle('pill', $('shape').value === 'pill'); });
+$('look').addEventListener('change', () => {
+  glass.classList.toggle('dark', $('look').value.endsWith('dark'));
+  inst?.update(look());
+});
+let drag = null;
+glass.addEventListener('pointerdown', (e) => {
+  drag = { x: e.clientX - glass.offsetLeft, y: e.clientY - glass.offsetTop };
+  glass.setPointerCapture(e.pointerId);
+});
+glass.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const st = $('stage');
+  glass.style.left = `${Math.max(0, Math.min(st.clientWidth - glass.offsetWidth, e.clientX - drag.x))}px`;
+  glass.style.top = `${Math.max(0, Math.min(st.clientHeight - glass.offsetHeight, e.clientY - drag.y))}px`;
+});
+glass.addEventListener('pointerup', () => { drag = null; });
+}
+</script>
+</body>
+</html>

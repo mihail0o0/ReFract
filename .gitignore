@@ -4,3 +4,4 @@ bench/report/
 bench/reference-app/build/
 .DS_Store
 *.log
+bench/preview/

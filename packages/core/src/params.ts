@@ -11,7 +11,7 @@ export interface GlassParams {
   bezel: number;
   /** Max sideways displacement at the edge (refraction strength). Positive bends inward (magnifies). */
   refraction: number;
-  /** Surface curvature exponent: 2 = round bead, higher = flatter top with sharper edge. */
+  /** Bend falloff exponent: displacement ∝ (1 − depth/bezel)^profile. Apple ≈ 2.4; higher hugs the rim. */
   profile: number;
   /** Chromatic dispersion: how much R/B channels refract differently from G (0–1). */
   chromatic: number;
@@ -96,8 +96,8 @@ export interface ParamSpec {
 /** Numeric parameter ranges, used by tuning UIs. */
 export const PARAM_SCHEMA: readonly ParamSpec[] = [
   { key: 'bezel', label: 'Bezel width', min: 0, max: 60, step: 0.5, group: 'optics' },
-  { key: 'refraction', label: 'Refraction', min: 0, max: 16, step: 0.25, group: 'optics' },
-  { key: 'profile', label: 'Surface profile', min: 1.2, max: 8, step: 0.1, group: 'optics' },
+  { key: 'refraction', label: 'Refraction', min: 0, max: 60, step: 0.25, group: 'optics' },
+  { key: 'profile', label: 'Bend falloff', min: 0.5, max: 8, step: 0.1, group: 'optics' },
   { key: 'chromatic', label: 'Chromatic', min: 0, max: 1, step: 0.01, group: 'optics' },
   { key: 'blur', label: 'Blur', min: 0, max: 30, step: 0.25, group: 'optics' },
   { key: 'saturation', label: 'Saturation', min: 0, max: 3, step: 0.01, group: 'optics' },
@@ -124,7 +124,7 @@ export interface Preset {
 
 // Regular glass, tuned on the bench against Apple's `.glassEffect(.regular)`.
 const REGULAR_LIGHT: Partial<GlassParams> = {
-  bezel: 18, refraction: 16, profile: 2, chromatic: 0.05, blur: 6, saturation: 1.8, brightness: 0.95,
+  bezel: 19.5, refraction: 38, profile: 2.4, chromatic: 0.05, blur: 6, saturation: 1.8, brightness: 0.95,
   rim: 1.4, rimAngle: 0, rimSharpness: 1, rimWidth: 1.5, rimWhite: 0.8, rimDirection: 0,
   glow: 0, tintAmount: 0.7, shadowOpacity: 0.12, shadowBlur: 32, shadowY: 4,
 };

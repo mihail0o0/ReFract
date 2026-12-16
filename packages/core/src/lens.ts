@@ -59,34 +59,17 @@ export function surfaceHeight(t: number, profile: number): number {
   return Math.pow(1 - Math.pow(1 - c, profile), 1 / profile);
 }
 
-const IOR = 1.5;
-
 /**
- * Lateral shift of a ray passing through the surface at depth t, relative to
- * its maximum over t ∈ [0, 1]. Snell's law on the surface normal.
+ * Displacement at normalised depth t (0 = rim, 1 = bezel end), 0–1.
+ * Measured on Apple's glass (iOS 26 Simulator, stripes test): the backdrop
+ * shift falls off smoothly as (1 − t)^p — about 38pt at the rim fading to
+ * zero over ~19.5pt with p ≈ 2.4 on a 320×200 panel. That smooth squeeze of a
+ * wide slice of backdrop into the edge band is what makes things look bent.
+ * (An earlier Snell-law curve spiked in the outer 1pt and read as flat.)
  */
 export function refractionCurve(t: number, profile: number): number {
-  return refractRaw(t, profile) / maxRefract(profile);
-}
-
-function refractRaw(t: number, profile: number): number {
-  const eps = 1e-3;
-  const a = Math.max(t - eps, 0);
-  const b = Math.min(t + eps, 1);
-  const slope = (surfaceHeight(b, profile) - surfaceHeight(a, profile)) / (b - a);
-  const theta = Math.atan(slope); // surface tilt
-  const thetaR = Math.asin(Math.sin(theta) / IOR);
-  return Math.tan(theta - thetaR);
-}
-
-const maxCache = new Map<number, number>();
-function maxRefract(profile: number): number {
-  const hit = maxCache.get(profile);
-  if (hit !== undefined) return hit;
-  let m = 1e-6;
-  for (let i = 0; i <= 200; i++) m = Math.max(m, refractRaw(i / 200, profile));
-  maxCache.set(profile, m);
-  return m;
+  const c = Math.min(Math.max(t, 0), 1);
+  return Math.pow(1 - c, Math.max(profile, 0.1));
 }
 
 export interface LensMaps {

@@ -1,7 +1,7 @@
 {
-  "bezel": 18,
-  "refraction": 16,
-  "profile": 2,
+  "bezel": 19.5,
+  "refraction": 38,
+  "profile": 2.4,
   "chromatic": 0.05,
   "blur": 6,
   "saturation": 1.8,

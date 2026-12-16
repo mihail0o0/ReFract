@@ -48,7 +48,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 #stage{position:relative;height:520px;border-radius:16px;overflow:hidden;background-size:cover;background-position:center}
 #glass{position:absolute;left:60px;top:150px;width:320px;height:200px;border-radius:32px;cursor:grab;touch-action:none;display:grid;place-items:center;font:600 17px system-ui,sans-serif;color:#0009}
 #glass.pill{width:240px;height:64px;border-radius:32px}
+#glass.round{width:120px;height:120px;border-radius:60px}
 #glass.dark{color:#fffa}
+.presets{display:grid;grid-template-columns:minmax(0,402px) 1fr;gap:24px;align-items:start}
+@media (max-width:760px){.presets{grid-template-columns:1fr}}
+.cc{margin:0}.cc img{display:block;width:100%;height:auto;border-radius:16px}
+.plist{margin:0}.plist dt{font:600 15px/1.4 ui-monospace,Menlo,monospace;margin-top:12px}.plist dd{margin:2px 0 0;color:var(--soft);font-size:15px}
 label{display:block;font-size:14px;color:var(--soft);margin:12px 0 4px}
 select{font:inherit;font-size:16px;width:100%;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
 .note{background:var(--card);border-radius:12px;padding:12px 14px;font-size:14px;margin-top:14px}
@@ -75,6 +80,22 @@ select{font:inherit;font-size:16px;width:100%;min-height:44px;padding:0 10px;bor
   </div>
   <div class="grid" id="grid"></div>
 
+  <h2>Presets</h2>
+  <p class="soft">One option picks a whole look. Everything below is built only from the <code>control</code> preset (tiles) and the <code>button</code> preset (round glass), each with a colour tint where needed. No hand tuning.</p>
+  <div class="presets">
+    <figure class="cc"><img src="img/control-center.webp" alt="Control Center style layout made of glass tiles and round glass buttons over a blue wallpaper" width="402" height="500"><figcaption class="soft">Control Center look, rendered in Chromium</figcaption></figure>
+    <div>
+      <dl class="plist">
+        <dt>panel · pill · card</dt><dd>Regular glass, tuned against Apple. The default when you add nothing.</dd>
+        <dt>clear</dt><dd>Apple's clear glass: almost no frosting, no shadow. For rich imagery.</dd>
+        <dt>control</dt><dd>Control Center tiles: deep curved edge, light gloss.</dd>
+        <dt>dock</dt><dd>Same look with a slimmer edge, for toolbars.</dd>
+        <dt>button</dt><dd>The whole shape is a lens, with a strong gloss.</dd>
+      </dl>
+      <div class="note"><strong>New: gloss.</strong> A soft highlight band just inside the curved edge, brightest on the side facing the light and weaker opposite, like light through a glass bead. Each preset has a light and a dark version. In Webflow this will be <code>rmx-refract="button"</code>.</div>
+    </div>
+  </div>
+
   <h2>Try ours live</h2>
   <p class="soft">Drag the glass around. This is the current library, running in your browser.</p>
   <div class="live">
@@ -83,9 +104,9 @@ select{font:inherit;font-size:16px;width:100%;min-height:44px;padding:0 10px;bor
       <label for="bg">Background</label>
       <select id="bg"><option value="stripes">Stripes</option><option value="blobs">Blobs</option><option value="text">Text</option><option value="grid">Grid</option></select>
       <label for="shape">Shape</label>
-      <select id="shape"><option value="panel">Panel</option><option value="pill">Pill</option></select>
+      <select id="shape"><option value="panel">Panel</option><option value="pill">Pill</option><option value="round">Round</option></select>
       <label for="look">Look</label>
-      <select id="look"><option value="regular-light">Regular, light</option><option value="regular-dark">Regular, dark</option><option value="clear-light">Clear</option></select>
+      <select id="look"><option value="panel">panel (regular), light</option><option value="panel-dark">panel (regular), dark</option><option value="clear">clear</option><option value="control">control</option><option value="dock">dock</option><option value="button">button</option><option value="button-dark">button, dark</option></select>
       <div class="note" id="tier"></div>
     </div>
   </div>
@@ -148,13 +169,16 @@ $('tier').textContent = chromium
   : 'Your browser gets the lite fallback (no refraction yet; it is still being built). Open this page in Chrome, Edge or Arc to see the full version.';
 const look = () => {
   const k = $('look').value;
-  return { ...(DATA.profiles[k] || {}), theme: k.endsWith('dark') ? 'dark' : 'light', tier };
+  return { preset: k.replace(/-dark$/, ''), theme: k.endsWith('dark') ? 'dark' : 'light', tier };
 };
 const inst = window.RefractCore ? RefractCore.attach(glass, look()) : null;
 const setBg = () => { $('stage').style.backgroundImage = `url(img/bg-${$('bg').value}.webp)`; };
 setBg();
 $('bg').addEventListener('change', setBg);
-$('shape').addEventListener('change', () => { glass.classList.toggle('pill', $('shape').value === 'pill'); });
+$('shape').addEventListener('change', () => {
+  glass.classList.toggle('pill', $('shape').value === 'pill');
+  glass.classList.toggle('round', $('shape').value === 'round');
+});
 $('look').addEventListener('change', () => {
   glass.classList.toggle('dark', $('look').value.endsWith('dark'));
   inst?.update(look());

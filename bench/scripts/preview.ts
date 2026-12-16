@@ -76,6 +76,15 @@ for (const scene of scenes) {
   console.log(`${scene.id}: ${score.score.toFixed(1)}`);
 }
 
+// Presets: the Control Center demo, built only from `control` and `button` presets.
+{
+  const page = await browser.newPage({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 2 });
+  await page.goto(`${origin}/demos/control-center.html`);
+  await page.waitForFunction(() => (window as unknown as { __refractReady?: boolean }).__refractReady === true, null, { timeout: 15000 });
+  await webp(await page.screenshot({ clip: { x: 0, y: 220, width: 402, height: 500 } }), 'img/control-center.webp', 0.9);
+  await page.close();
+}
+
 // Live demo: backgrounds + bundled core.
 for (const bg of ['stripes.png', 'blobs.png', 'text.png', 'grid.png']) {
   await webp(readFileSync(join(ROOT, 'backgrounds', bg)), `img/bg-${bg.replace('.png', '')}.webp`, 0.92);

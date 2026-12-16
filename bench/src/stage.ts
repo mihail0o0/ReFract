@@ -9,6 +9,8 @@ import sceneFile from '../scenes/scenes.json';
 declare global {
   interface Window {
     __refractReady?: boolean;
+    /** Apply params and resolve once the new filter is painted (used by the tuner). */
+    __refractSet?: (params: Partial<GlassParams>) => Promise<void>;
   }
 }
 
@@ -62,4 +64,10 @@ await loaded;
 await bg.decode();
 await instance.ready();
 await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+window.__refractSet = async (next) => {
+  params = next;
+  instance.update(options());
+  await instance.ready();
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+};
 window.__refractReady = true;

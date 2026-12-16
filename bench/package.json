@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "vite",
     "score": "tsx scripts/score.ts",
-    "backgrounds": "tsx scripts/backgrounds.ts"
+    "backgrounds": "tsx scripts/backgrounds.ts",
+    "tune": "tsx scripts/tune.ts"
   },
   "dependencies": {
     "@remenex/refract-core": "workspace:*"

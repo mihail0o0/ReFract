@@ -31,13 +31,17 @@ background, size, radius and scale all differ. So:
 - **Scenes** are defined once in `bench/scenes/*.json`: background image
   (committed to the repo), canvas size, glass shape (x, y, w, h, radius),
   variant (regular / clear, tint), light/dark, scale factor.
-- **Reference capture app** (`bench/reference-app/`, small SwiftUI project):
-  reads the same scene files, draws the background and puts a `.glassEffect()`
-  shape on it at the same geometry, and exports a PNG per scene. The owner runs
-  it on a Mac (Xcode 26) and drops the PNGs into `bench/references/`.
-  - Fallback if no Mac/Xcode: manual screenshots of a static test image on an
-    iPhone with a known control on top — usable for eyeballing, much weaker for
-    scoring.
+- **Reference capture** — owner has a Mac (no Xcode yet). Routes, best first:
+  1. **Xcode 26 + iOS Simulator** (free, App Store, needs macOS 15.6+). A small
+     SwiftUI app (`bench/reference-app/`) reads the scene files, draws the
+     background, puts a `.glassEffect()` shape at the same geometry, and a
+     script saves simulator screenshots (`xcrun simctl io booted screenshot`)
+     into `bench/references/`. Exact iOS 26 glass, deterministic, no phone needed.
+  2. **Command Line Tools only** (`xcode-select --install`, ~1 GB) — only if the
+     Mac runs macOS 26 Tahoe: a Swift script opens a borderless window with the
+     scene and `screencapture` grabs it. macOS glass, very close to iOS but not identical.
+  3. **No tooling:** manual screenshots on an iPhone over a static test image —
+     eyeballing only, weak scores.
 - Static backgrounds only for scoring (stripes, text, photo, saturated
   gradients, black/white edges — each stresses something different: refraction,
   blur, chromatic edge, rim). Interactive behaviour (highlight, press squish) is

@@ -1,0 +1,135 @@
+# ReFract — build plan
+
+Companion to `CLAUDE.md` (the design brief). This file is the *how* and *in what order*.
+Update the checkboxes as work lands.
+
+---
+
+## Phase 0 — Scaffold
+
+- [ ] pnpm workspace: `packages/core`, `packages/attributes`, `bench/`
+- [ ] `tsconfig.base.json` with `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`
+- [ ] Vite for bench + library builds (core → ESM; attributes → ESM + UMD/IIFE exposing `Refract`)
+- [ ] Vitest for unit tests, Playwright (preinstalled Chromium) for visual tests
+- [ ] ESLint + Prettier, one `pnpm check` command (typecheck + lint + unit)
+
+---
+
+## Phase 1 — Testing bench
+
+Goal: a place where Apple's liquid glass and ours sit next to each other on the
+**exact same scene**, so "how close are we" is a number, not a feeling — and
+where the owner can point at a problem and Claude can pick it up.
+
+### 1.1 The ground-truth problem
+
+Real liquid glass only renders on Apple OS 26 (iOS / iPadOS / macOS Tahoe). A
+browser can't produce it, so the reference has to be **captured on an Apple
+device**. Random screenshots of iOS aren't comparable pixel-for-pixel — the
+background, size, radius and scale all differ. So:
+
+- **Scenes** are defined once in `bench/scenes/*.json`: background image
+  (committed to the repo), canvas size, glass shape (x, y, w, h, radius),
+  variant (regular / clear, tint), light/dark, scale factor.
+- **Reference capture app** (`bench/reference-app/`, small SwiftUI project):
+  reads the same scene files, draws the background and puts a `.glassEffect()`
+  shape on it at the same geometry, and exports a PNG per scene. The owner runs
+  it on a Mac (Xcode 26) and drops the PNGs into `bench/references/`.
+  - Fallback if no Mac/Xcode: manual screenshots of a static test image on an
+    iPhone with a known control on top — usable for eyeballing, much weaker for
+    scoring.
+- Static backgrounds only for scoring (stripes, text, photo, saturated
+  gradients, black/white edges — each stresses something different: refraction,
+  blur, chromatic edge, rim). Interactive behaviour (highlight, press squish) is
+  judged by eye/video, not pixels.
+
+### 1.2 Bench web app (`bench/`, Vite + TS)
+
+- **Scene picker** — choose a scene, our render is placed with the same geometry.
+- **Compare views** — side-by-side, onion-skin slider, swipe, *difference
+  heatmap*, zoomed loupe on edges.
+- **Scores** — per scene: pixel mismatch %, SSIM, mean ΔE (colour), plus
+  separate scores for regions: *edge band* (refraction/rim) vs *interior*
+  (blur/tint). Region scores tell us *what* is wrong, not just *how much*.
+- **Live tuning panel** — every rendering parameter (displacement profile,
+  bezel width, refraction strength, blur, saturation, rim, glow, chromatic
+  offset…) as sliders; values typed in `src/params.ts`, exportable as JSON so a
+  good setting becomes the new default.
+- **Problem marking (owner → Claude)** — "Mark" mode: drag a box on any view,
+  pick a category (refraction / rim / blur / colour / shadow / other), write a
+  note. Saved by the Vite dev server to `bench/feedback/<scene>-<timestamp>.json`
+  together with cropped images of reference / ours / diff for that box. Commit &
+  push (or share the files) and Claude reads them, fixes, and marks each one
+  resolved with the score before/after.
+
+### 1.3 Automated loop (what Claude runs)
+
+- `pnpm bench:score` — Playwright opens every scene headless at fixed DPR,
+  screenshots our render, compares with the reference, writes
+  `bench/report/latest.json` + an HTML report. Fails if a score regresses past
+  the last accepted baseline.
+- Claude iterates on the renderer against these numbers; the owner reviews in
+  the bench and marks what still looks wrong (numbers miss things eyes see).
+
+### 1.4 Honest expectations
+
+Literal pixel-perfect is not reachable — Apple's compositor does things the web
+can't (true per-pixel lens shading, its own blur kernel, adaptive tinting from
+content). The target is **"indistinguishable at normal viewing"**: we'll set
+concrete thresholds (e.g. SSIM ≥ 0.95 overall, edge band ≥ 0.90) after the
+first captures show where the baseline is.
+
+**Done when:** scenes + reference captures exist, bench shows all compare views
+and scores, marking writes feedback files, `bench:score` runs headless.
+
+---
+
+## Phase 2 — Library, tier `full` (Chromium)
+
+Built *in* the bench: the bench renders through `@remenex/refract-core` from day
+one, so every improvement is the library, not a bench-only prototype.
+
+- [ ] `core`: `attach(el, opts) → { update, destroy }`, fully typed options,
+      SSR-safe (no `window`/`document` at import)
+- [ ] Displacement map generator: per element from size + computed
+      `border-radius`; lens profile (flat centre, bending bezel) as a pure,
+      unit-tested function; rendered to canvas → data URL → SVG
+      `feDisplacementMap` → `backdrop-filter: url(#id)`
+- [ ] Specular rim, inner glow, chromatic edge (split-channel displacement),
+      blur + saturation
+- [ ] Theme: light/dark resolution order from the brief
+- [ ] Interactive: cursor highlight + press squish (respects reduced-motion)
+- [ ] Performance: ResizeObserver (debounced map regen, map cache by
+      size+radius), IntersectionObserver activation, `maxFullTier` cap → extras
+      degrade to lite
+- [ ] `attributes` package: scanner, MutationObserver, attribute → options
+      mapping, `data-` alias, presets, CSS-variable layer, `Refract.config()`
+- [ ] Tier detection + overrides (`rmx-refract-tier`, `?refract=lite`)
+- Compatibility bar for this phase: current Chrome / Edge / Arc / Opera.
+  Everything else simply gets the (temporary, basic) lite path.
+
+**Done when:** bench scores hit the agreed thresholds in Chromium, the owner has
+no open feedback items, and a plain HTML page with one `<script>` works.
+
+---
+
+## Phase 3 — Library, tier `lite` (compatible fallback)
+
+- [ ] Blur + saturate (with `-webkit-`), layered inset shadows, gradient
+      pseudo-elements for rim/glow, cursor highlight — no SVG filters
+- [ ] Tuned on the same bench scenes (scored against the same Apple references,
+      expectation: lower edge score, close interior score)
+- [ ] Verified in Safari / iOS / Firefox (owner's devices or BrowserStack;
+      Claude's sandbox only has Chromium, so these checks need the owner)
+- [ ] Accessibility: `prefers-reduced-transparency`, `prefers-reduced-motion`
+- [ ] Bench gets a "full vs lite" toggle
+
+**Done when:** lite reads clearly as liquid glass on iPhone Safari and Firefox,
+signed off by the owner.
+
+---
+
+## After v0.1
+
+Demo page → Webflow cloneable components → React / Next.js adapters → others
+(see `CLAUDE.md`).

@@ -32,14 +32,14 @@ describe('surface', () => {
 
 describe('buildLensMaps', () => {
   it('leaves the flat interior undisplaced', () => {
-    const m = buildLensMaps(shape, { bezel: 10, refraction: 12, profile: 3, rimAngle: 0, rimSharpness: 3, rimWidth: 1.5 });
+    const m = buildLensMaps(shape, { bezel: 10, refraction: 12, profile: 3, rimAngle: 0, rimSharpness: 3, rimWidth: 1.5, rimDirection: 0 });
     const i = (50 * 200 + 100) * 4;
     expect(m.displacement[i]).toBe(128);
     expect(m.displacement[i + 1]).toBe(128);
     expect(m.specular[i + 3]).toBe(0);
   });
   it('samples inward near the left edge (positive refraction)', () => {
-    const m = buildLensMaps(shape, { bezel: 10, refraction: 12, profile: 3, rimAngle: 0, rimSharpness: 3, rimWidth: 1.5 });
+    const m = buildLensMaps(shape, { bezel: 10, refraction: 12, profile: 3, rimAngle: 0, rimSharpness: 3, rimWidth: 1.5, rimDirection: 0 });
     const i = (50 * 200 + 1) * 4;
     expect(m.displacement[i]).toBeGreaterThan(128);
   });
@@ -47,7 +47,7 @@ describe('buildLensMaps', () => {
 
 describe('buildLensMaps scale', () => {
   it('renders at device resolution', () => {
-    const m = buildLensMaps(shape, { bezel: 10, refraction: 12, profile: 3, rimAngle: 0, rimSharpness: 3, rimWidth: 1.5 }, 3);
+    const m = buildLensMaps(shape, { bezel: 10, refraction: 12, profile: 3, rimAngle: 0, rimSharpness: 3, rimWidth: 1.5, rimDirection: 0 }, 3);
     expect(m.width).toBe(600);
     expect(m.height).toBe(300);
   });

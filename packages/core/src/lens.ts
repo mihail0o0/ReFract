@@ -18,6 +18,8 @@ export interface LensOptions {
   rimSharpness: number;
   /** Width of the specular rim line, CSS px. */
   rimWidth: number;
+  /** 0 = uniform rim, 1 = fully light-directional. */
+  rimDirection: number;
 }
 
 /**
@@ -133,11 +135,12 @@ export function buildLensMaps(shape: Shape, opts: LensOptions, scale = 1): LensM
         dx = -nx * k;
         dy = -ny * k;
       }
-      if (cover > 0 && depth < rimW * 3) {
-        // Thin rim line, brightest where the edge faces the light (and, weaker, away from it).
+      if (cover > 0 && depth < rimW) {
+        // Thin rim line at the outer lip (Apple: 1pt, linear falloff, even all round).
         const facing = nx * lx + ny * ly;
-        const dir = 0.25 + 0.75 * Math.max(facing, 0) + 0.4 * Math.max(-facing, 0);
-        const lip = Math.pow(Math.max(0, 1 - Math.max(depth, 0) / (rimW * 3)), opts.rimSharpness);
+        const lit = 0.25 + 0.75 * Math.max(facing, 0) + 0.4 * Math.max(-facing, 0);
+        const dir = 1 - opts.rimDirection + opts.rimDirection * lit;
+        const lip = Math.pow(Math.max(0, 1 - Math.max(depth, 0) / rimW), opts.rimSharpness);
         spec = Math.min(1, dir * lip) * cover;
       }
       displacement[i] = 128 + (dx / maxD) * 127;

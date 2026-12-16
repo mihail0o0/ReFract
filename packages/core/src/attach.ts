@@ -71,7 +71,7 @@ function buildFilter(
 ): SVGFilterElement {
   const w = shape.width;
   const h = shape.height;
-  const key = [w, h, dpr, shape.radius, p.bezel, p.refraction, p.profile, p.rimAngle, p.rimSharpness, p.rimWidth].join('|');
+  const key = [w, h, dpr, shape.radius, p.bezel, p.refraction, p.profile, p.rimAngle, p.rimSharpness, p.rimWidth, p.rimDirection].join('|');
   let maps = mapCache.get(key);
   if (!maps) {
     const m = buildLensMaps(shape, p, dpr);
@@ -135,18 +135,17 @@ function buildFilter(
   add('feImage', { href: maps.spec, x: 0, y: 0, width: w, height: h, preserveAspectRatio: 'none', result: 'spec' });
   add('feColorMatrix', { in: 'lit', type: 'saturate', values: 2.2, result: 'vivid' });
   add('feComponentTransfer', { in: 'vivid', result: 'rimcol' }, rgb({ type: 'linear', slope: 1 - p.rimWhite, intercept: p.rimWhite }));
+  // Light adds: the rim brightens what is under it rather than painting over it.
   add('feComposite', { in: 'rimcol', in2: 'spec', operator: 'in', result: 'rimmask' });
-  add('feComponentTransfer', { in: 'rimmask', result: 'rim' }, [['feFuncA', { type: 'linear', slope: Math.min(p.rim, 1) }]]);
-  add('feBlend', { in: 'rim', in2: 'lit', mode: 'normal' });
+  add('feComposite', { in: 'lit', in2: 'rimmask', operator: 'arithmetic', k2: 1, k3: p.rim });
   return filter;
 }
 
 function surfaceStyles(p: GlassParams, theme: Theme, tier: Tier): Record<string, string> {
   const dark = theme === 'dark';
   const shadows: string[] = [];
-  if (p.shadow > 0) {
-    const a = (dark ? 0.5 : 0.18) * p.shadow * 2;
-    shadows.push(`0 ${8 * p.shadow + 2}px ${24 * p.shadow + 6}px rgba(0,0,0,${a.toFixed(3)})`);
+  if (p.shadowOpacity > 0) {
+    shadows.push(`0 ${p.shadowY}px ${p.shadowBlur}px rgba(0,0,0,${p.shadowOpacity.toFixed(3)})`);
   }
   if (p.glow > 0) {
     const g = (dark ? 0.18 : 0.35) * p.glow;

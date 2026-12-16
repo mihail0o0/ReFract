@@ -1,0 +1,20 @@
+{
+  "bezel": 16,
+  "refraction": 4,
+  "profile": 5.800000000000001,
+  "chromatic": 0.05,
+  "blur": 2,
+  "saturation": 1.1,
+  "brightness": 1.05,
+  "rim": 0.5,
+  "rimAngle": 0,
+  "rimSharpness": 1,
+  "rimWidth": 1,
+  "rimWhite": 0.6,
+  "rimDirection": 0,
+  "glow": 0,
+  "tintAmount": 0.05,
+  "shadowOpacity": 0,
+  "shadowBlur": 32,
+  "shadowY": 4
+}

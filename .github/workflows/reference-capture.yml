@@ -1,0 +1,57 @@
+# Captures Apple liquid glass reference images on a GitHub macOS runner
+# (Xcode 26 + iOS 26 Simulator) and commits them to bench/references/.
+# No local Mac or Xcode needed. Runs when the capture app, scenes or
+# backgrounds change, or manually from the Actions tab.
+name: Reference capture
+
+on:
+  push:
+    paths:
+      - bench/reference-app/**
+      - bench/scenes/**
+      - bench/backgrounds/**
+      - .github/workflows/reference-capture.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: reference-capture-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Capture
+        id: capture
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          bench/reference-app/capture.sh 2>&1 | tee bench/references/capture-log.txt
+
+      - name: Commit references and log
+        if: always()
+        run: |
+          {
+            echo "== Runner"; sw_vers; echo "outcome: ${{ steps.capture.outcome }}"
+            echo "commit: ${{ github.sha }}"
+          } >> bench/references/capture-log.txt
+          git config user.name "refract-capture[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add bench/references
+          if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
+          git commit -m "Capture Apple reference images (${{ steps.capture.outcome }})"
+          for i in 1 2 3; do
+            git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            sleep 5
+          done
+          exit 1
+
+      - name: Fail if capture failed
+        if: steps.capture.outcome != 'success'
+        run: exit 1

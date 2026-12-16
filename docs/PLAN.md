@@ -7,11 +7,11 @@ Update the checkboxes as work lands.
 
 ## Phase 0 — Scaffold
 
-- [ ] pnpm workspace: `packages/core`, `packages/attributes`, `bench/`
-- [ ] `tsconfig.base.json` with `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`
+- [x] pnpm workspace: `packages/core`, `bench/` (`packages/attributes` comes in phase 2)
+- [x] `tsconfig.base.json` with `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`
 - [ ] Vite for bench + library builds (core → ESM; attributes → ESM + UMD/IIFE exposing `Refract`)
-- [ ] Vitest for unit tests, Playwright (preinstalled Chromium) for visual tests
-- [ ] ESLint + Prettier, one `pnpm check` command (typecheck + lint + unit)
+- [x] Vitest for unit tests, Playwright (preinstalled Chromium) for visual tests
+- [x] Prettier + one `pnpm check` command (typecheck + unit); ESLint later if needed
 
 ---
 
@@ -31,17 +31,18 @@ background, size, radius and scale all differ. So:
 - **Scenes** are defined once in `bench/scenes/*.json`: background image
   (committed to the repo), canvas size, glass shape (x, y, w, h, radius),
   variant (regular / clear, tint), light/dark, scale factor.
-- **Reference capture** — owner has a Mac (no Xcode yet). Routes, best first:
-  1. **Xcode 26 + iOS Simulator** (free, App Store, needs macOS 15.6+). A small
-     SwiftUI app (`bench/reference-app/`) reads the scene files, draws the
-     background, puts a `.glassEffect()` shape at the same geometry, and a
-     script saves simulator screenshots (`xcrun simctl io booted screenshot`)
-     into `bench/references/`. Exact iOS 26 glass, deterministic, no phone needed.
-  2. **Command Line Tools only** (`xcode-select --install`, ~1 GB) — only if the
-     Mac runs macOS 26 Tahoe: a Swift script opens a borderless window with the
-     scene and `screencapture` grabs it. macOS glass, very close to iOS but not identical.
-  3. **No tooling:** manual screenshots on an iPhone over a static test image —
-     eyeballing only, weak scores.
+- **Reference capture** — a small SwiftUI app (`bench/reference-app/`) reads
+  the same scene files, draws the background, puts a `.glassEffect()` shape at
+  the same geometry; `capture.sh` runs it in the iOS 26 Simulator and saves
+  screenshots to `bench/references/`.
+  - **Runs on GitHub Actions** (`.github/workflows/reference-capture.yml`,
+    macOS runner, free for this public repo) — the owner's Mac can't run
+    Xcode 26 without an OS upgrade, so no local Mac is required. The workflow
+    commits the PNGs plus `capture-log.txt` back to the branch.
+  - Also runnable on any Mac with Xcode 26.
+  - Fallback if the simulator in CI doesn't render glass faithfully: real
+    iPhone (iOS 26) screenshots, e.g. our background opened in Photos with
+    controls shown/hidden, with geometry measured from the captures.
 - Static backgrounds only for scoring (stripes, text, photo, saturated
   gradients, black/white edges — each stresses something different: refraction,
   blur, chromatic edge, rim). Interactive behaviour (highlight, press squish) is
@@ -83,6 +84,9 @@ content). The target is **"indistinguishable at normal viewing"**: we'll set
 concrete thresholds (e.g. SSIM ≥ 0.95 overall, edge band ≥ 0.90) after the
 first captures show where the baseline is.
 
+**Status:** bench app, scoring, marking, CLI scorer, 11 scenes, 7 backgrounds and
+the capture app/workflow are built. Waiting on the first successful capture run.
+
 **Done when:** scenes + reference captures exist, bench shows all compare views
 and scores, marking writes feedback files, `bench:score` runs headless.
 
@@ -93,6 +97,7 @@ and scores, marking writes feedback files, `bench:score` runs headless.
 Built *in* the bench: the bench renders through `@remenex/refract-core` from day
 one, so every improvement is the library, not a bench-only prototype.
 
+- [~] first-pass renderer exists (lens maps, SVG filter, rim, glow, basic lite) — tuning starts once references land
 - [ ] `core`: `attach(el, opts) → { update, destroy }`, fully typed options,
       SSR-safe (no `window`/`document` at import)
 - [ ] Displacement map generator: per element from size + computed

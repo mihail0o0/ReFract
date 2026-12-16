@@ -1,0 +1,6 @@
+node_modules/
+dist/
+bench/report/
+bench/reference-app/build/
+.DS_Store
+*.log

@@ -1,0 +1,21 @@
+{
+  "name": "@remenex/refract-bench",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "score": "tsx scripts/score.ts",
+    "backgrounds": "tsx scripts/backgrounds.ts"
+  },
+  "dependencies": {
+    "@remenex/refract-core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/pngjs": "^6.0.5",
+    "playwright": "1.63.0",
+    "pngjs": "^7.0.0",
+    "tsx": "^4.19.0",
+    "vite": "^6.0.0"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "refract-monorepo",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "check": "pnpm typecheck && pnpm test",
+    "typecheck": "tsc -p packages/core && tsc -p bench",
+    "test": "vitest run",
+    "bench": "pnpm --filter @remenex/refract-bench dev",
+    "bench:score": "pnpm --filter @remenex/refract-bench score",
+    "bench:backgrounds": "pnpm --filter @remenex/refract-bench backgrounds",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "prettier": "^3.4.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  }
+}

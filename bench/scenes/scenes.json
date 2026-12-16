@@ -1,0 +1,27 @@
+{
+  "device": { "name": "iPhone 17 Pro", "width": 402, "height": 874, "scale": 3 },
+  "scenes": [
+    { "id": "stripes-panel", "title": "Panel over diagonal stripes", "background": "stripes.png", "appearance": "light",
+      "glass": { "x": 41, "y": 337, "width": 320, "height": 200, "radius": 32, "variant": "regular" } },
+    { "id": "grid-panel", "title": "Panel over grid (displacement)", "background": "grid.png", "appearance": "light",
+      "glass": { "x": 41, "y": 337, "width": 320, "height": 200, "radius": 32, "variant": "regular" } },
+    { "id": "text-panel", "title": "Panel over text", "background": "text.png", "appearance": "light",
+      "glass": { "x": 41, "y": 337, "width": 320, "height": 200, "radius": 32, "variant": "regular" } },
+    { "id": "gradient-panel", "title": "Panel over vivid gradient", "background": "gradient.png", "appearance": "light",
+      "glass": { "x": 41, "y": 337, "width": 320, "height": 200, "radius": 32, "variant": "regular" } },
+    { "id": "stripes-pill", "title": "Capsule over stripes", "background": "stripes.png", "appearance": "light",
+      "glass": { "x": 81, "y": 405, "width": 240, "height": 64, "radius": "capsule", "variant": "regular" } },
+    { "id": "text-pill", "title": "Capsule over text", "background": "text.png", "appearance": "light",
+      "glass": { "x": 81, "y": 405, "width": 240, "height": 64, "radius": "capsule", "variant": "regular" } },
+    { "id": "grid-button", "title": "Circle button over grid", "background": "grid.png", "appearance": "light",
+      "glass": { "x": 165, "y": 401, "width": 72, "height": 72, "radius": "capsule", "variant": "regular" } },
+    { "id": "edges-panel", "title": "Panel over black/white edges", "background": "edges.png", "appearance": "light",
+      "glass": { "x": 41, "y": 337, "width": 320, "height": 200, "radius": 32, "variant": "regular" } },
+    { "id": "blobs-panel-dark", "title": "Panel over dark blobs, dark mode", "background": "blobs-dark.png", "appearance": "dark",
+      "glass": { "x": 41, "y": 337, "width": 320, "height": 200, "radius": 32, "variant": "regular" } },
+    { "id": "blobs-panel-clear", "title": "Clear variant over blobs", "background": "blobs.png", "appearance": "light",
+      "glass": { "x": 41, "y": 337, "width": 320, "height": 200, "radius": 32, "variant": "clear" } },
+    { "id": "gradient-pill-tint", "title": "Tinted capsule over gradient", "background": "gradient.png", "appearance": "light",
+      "glass": { "x": 81, "y": 405, "width": 240, "height": 64, "radius": "capsule", "variant": "regular", "tint": "#ff4a1c" } }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "name": "@remenex/refract-core",
+  "version": "0.0.0",
+  "description": "ReFract liquid glass core: attach(element, options)",
+  "type": "module",
+  "sideEffects": false,
+  "exports": { ".": "./src/index.ts" }
+}

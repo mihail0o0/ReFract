@@ -1,0 +1,141 @@
+/**
+ * Pure lens math: no DOM. Given an element's size and corner radius, produce
+ * a displacement field (how far each pixel of the backdrop is shifted) and a
+ * specular field (how much light the curved edge catches).
+ */
+
+export interface Shape {
+  width: number;
+  height: number;
+  radius: number;
+}
+
+export interface LensOptions {
+  bezel: number;
+  refraction: number;
+  profile: number;
+  rimAngle: number;
+  rimSharpness: number;
+}
+
+/**
+ * Signed distance from point (px, py) to a rounded rectangle at origin with
+ * the given size. Negative inside. Also returns the outward unit normal.
+ */
+export function roundedRectSdf(
+  px: number,
+  py: number,
+  shape: Shape,
+): { d: number; nx: number; ny: number } {
+  const hw = shape.width / 2;
+  const hh = shape.height / 2;
+  const r = Math.min(shape.radius, hw, hh);
+  const x = px - hw;
+  const y = py - hh;
+  const qx = Math.abs(x) - (hw - r);
+  const qy = Math.abs(y) - (hh - r);
+  const sx = Math.sign(x) || 1;
+  const sy = Math.sign(y) || 1;
+
+  if (qx > 0 && qy > 0) {
+    // Corner region: distance to the arc.
+    const len = Math.hypot(qx, qy);
+    return { d: len - r, nx: (qx / len) * sx, ny: (qy / len) * sy };
+  }
+  // Straight edge region: nearest side wins.
+  if (qx > qy) return { d: qx - r, nx: sx, ny: 0 };
+  return { d: qy - r, nx: 0, ny: sy };
+}
+
+/** Surface height at normalised depth t (0 = rim, 1 = where the flat top begins). */
+export function surfaceHeight(t: number, profile: number): number {
+  const c = Math.min(Math.max(t, 0), 1);
+  return Math.pow(1 - Math.pow(1 - c, profile), 1 / profile);
+}
+
+const IOR = 1.5;
+
+/**
+ * Lateral shift of a ray passing through the surface at depth t, relative to
+ * its maximum over t ∈ [0, 1]. Snell's law on the surface normal.
+ */
+export function refractionCurve(t: number, profile: number): number {
+  return refractRaw(t, profile) / maxRefract(profile);
+}
+
+function refractRaw(t: number, profile: number): number {
+  const eps = 1e-3;
+  const a = Math.max(t - eps, 0);
+  const b = Math.min(t + eps, 1);
+  const slope = (surfaceHeight(b, profile) - surfaceHeight(a, profile)) / (b - a);
+  const theta = Math.atan(slope); // surface tilt
+  const thetaR = Math.asin(Math.sin(theta) / IOR);
+  return Math.tan(theta - thetaR);
+}
+
+const maxCache = new Map<number, number>();
+function maxRefract(profile: number): number {
+  const hit = maxCache.get(profile);
+  if (hit !== undefined) return hit;
+  let m = 1e-6;
+  for (let i = 0; i <= 200; i++) m = Math.max(m, refractRaw(i / 200, profile));
+  maxCache.set(profile, m);
+  return m;
+}
+
+export interface LensMaps {
+  width: number;
+  height: number;
+  /** RGBA. R/G encode x/y displacement around 128; B unused; A = 255. */
+  displacement: Uint8ClampedArray;
+  /** RGBA. White with alpha = specular intensity. */
+  specular: Uint8ClampedArray;
+  /** Largest absolute displacement encoded, in px. feDisplacementMap scale = 2 × this. */
+  maxDisplacement: number;
+}
+
+/** Build displacement + specular maps at 1 map pixel per CSS px. */
+export function buildLensMaps(shape: Shape, opts: LensOptions): LensMaps {
+  const w = Math.max(1, Math.round(shape.width));
+  const h = Math.max(1, Math.round(shape.height));
+  const displacement = new Uint8ClampedArray(w * h * 4);
+  const specular = new Uint8ClampedArray(w * h * 4);
+  const maxD = Math.max(Math.abs(opts.refraction), 1e-3);
+  const bezel = Math.max(opts.bezel, 1e-3);
+  const la = (opts.rimAngle * Math.PI) / 180;
+  // Light direction (screen space, y down): 0° = from top.
+  const lx = Math.sin(la);
+  const ly = -Math.cos(la);
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const { d, nx, ny } = roundedRectSdf(x + 0.5, y + 0.5, shape);
+      const depth = -d; // px inside the edge
+      let dx = 0;
+      let dy = 0;
+      let spec = 0;
+      if (depth > 0 && depth < bezel) {
+        const t = depth / bezel;
+        const k = refractionCurve(t, opts.profile) * opts.refraction;
+        // Positive refraction samples from outward: the rim shows what lies beyond it.
+        dx = nx * k;
+        dy = ny * k;
+        // Specular: rim facing the light (and its opposite, weaker) catches it,
+        // concentrated at the outer lip.
+        const facing = nx * lx + ny * ly;
+        const lip = Math.pow(1 - t, opts.rimSharpness);
+        spec = lip * (Math.max(facing, 0) + 0.45 * Math.max(-facing, 0));
+      }
+      displacement[i] = 128 + (dx / maxD) * 127;
+      displacement[i + 1] = 128 + (dy / maxD) * 127;
+      displacement[i + 2] = 128;
+      displacement[i + 3] = 255;
+      specular[i] = 255;
+      specular[i + 1] = 255;
+      specular[i + 2] = 255;
+      specular[i + 3] = Math.min(1, spec) * 255;
+    }
+  }
+  return { width: w, height: h, displacement, specular, maxDisplacement: maxD };
+}

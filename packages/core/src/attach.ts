@@ -1,0 +1,252 @@
+import { buildLensMaps, type Shape } from './lens.ts';
+import { resolveParams, type AttachOptions, type GlassParams, type Theme, type Tier } from './params.ts';
+
+export interface RefractInstance {
+  update(options: AttachOptions): void;
+  destroy(): void;
+  /** Resolves after the current filter has been (re)built. Useful for tests and screenshots. */
+  ready(): Promise<void>;
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const STYLE_PROPS = [
+  'backdrop-filter',
+  '-webkit-backdrop-filter',
+  'background-color',
+  'box-shadow',
+] as const;
+
+let uid = 0;
+let defs: SVGDefsElement | null = null;
+const mapCache = new Map<string, { disp: string; spec: string; max: number }>();
+
+function getDefs(doc: Document): SVGDefsElement {
+  if (defs && defs.isConnected) return defs;
+  const svg = doc.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('width', '0');
+  svg.setAttribute('height', '0');
+  svg.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none';
+  defs = doc.createElementNS(SVG_NS, 'defs');
+  svg.appendChild(defs);
+  doc.body.appendChild(svg);
+  return defs;
+}
+
+function toDataUrl(doc: Document, w: number, h: number, data: Uint8ClampedArray): string {
+  const canvas = doc.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('ReFract: 2D canvas unavailable');
+  ctx.putImageData(new ImageData(new Uint8ClampedArray(data), w, h), 0, 0);
+  return canvas.toDataURL('image/png');
+}
+
+function readRadius(el: HTMLElement, w: number, h: number): number {
+  const raw = getComputedStyle(el).borderTopLeftRadius;
+  const first = raw.split(' ')[0] ?? '0';
+  const n = parseFloat(first);
+  if (Number.isNaN(n)) return 0;
+  const r = first.endsWith('%') ? (n / 100) * Math.min(w, h) : n;
+  return Math.min(r, w / 2, h / 2);
+}
+
+function el<K extends keyof SVGElementTagNameMap>(
+  doc: Document,
+  tag: K,
+  attrs: Record<string, string | number>,
+): SVGElementTagNameMap[K] {
+  const node = doc.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+  return node;
+}
+
+function buildFilter(
+  doc: Document,
+  id: string,
+  shape: Shape,
+  p: GlassParams,
+): SVGFilterElement {
+  const w = Math.round(shape.width);
+  const h = Math.round(shape.height);
+  const key = [w, h, shape.radius, p.bezel, p.refraction, p.profile, p.rimAngle, p.rimSharpness].join('|');
+  let maps = mapCache.get(key);
+  if (!maps) {
+    const m = buildLensMaps(shape, p);
+    maps = {
+      disp: toDataUrl(doc, m.width, m.height, m.displacement),
+      spec: toDataUrl(doc, m.width, m.height, m.specular),
+      max: m.maxDisplacement,
+    };
+    if (mapCache.size > 64) mapCache.clear();
+    mapCache.set(key, maps);
+  }
+
+  const filter = el(doc, 'filter', {
+    id,
+    x: 0,
+    y: 0,
+    width: w,
+    height: h,
+    filterUnits: 'userSpaceOnUse',
+    primitiveUnits: 'userSpaceOnUse',
+    'color-interpolation-filters': 'sRGB',
+  });
+  const add = <K extends keyof SVGElementTagNameMap>(
+    tag: K,
+    attrs: Record<string, string | number>,
+  ): void => {
+    filter.appendChild(el(doc, tag, attrs));
+  };
+
+  add('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: p.blur, edgeMode: 'duplicate', result: 'blur' });
+  add('feImage', { href: maps.disp, x: 0, y: 0, width: w, height: h, preserveAspectRatio: 'none', result: 'map' });
+
+  const scale = 2 * maps.max * Math.sign(p.refraction || 1);
+  if (p.chromatic > 0) {
+    const spread = p.chromatic * 0.25;
+    const channels: [string, number, string][] = [
+      ['r', 1 + spread, '1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0'],
+      ['g', 1, '0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0'],
+      ['b', 1 - spread, '0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0'],
+    ];
+    for (const [c, mult, matrix] of channels) {
+      add('feDisplacementMap', {
+        in: 'blur',
+        in2: 'map',
+        scale: scale * mult,
+        xChannelSelector: 'R',
+        yChannelSelector: 'G',
+        result: `d${c}`,
+      });
+      add('feColorMatrix', { in: `d${c}`, type: 'matrix', values: matrix, result: c });
+    }
+    add('feComposite', { in: 'r', in2: 'g', operator: 'arithmetic', k2: 1, k3: 1, result: 'rg' });
+    add('feComposite', { in: 'rg', in2: 'b', operator: 'arithmetic', k2: 1, k3: 1, result: 'refr' });
+  } else {
+    add('feDisplacementMap', {
+      in: 'blur',
+      in2: 'map',
+      scale,
+      xChannelSelector: 'R',
+      yChannelSelector: 'G',
+      result: 'refr',
+    });
+  }
+
+  add('feColorMatrix', { in: 'refr', type: 'saturate', values: p.saturation, result: 'sat' });
+  const tf = el(doc, 'feComponentTransfer', { in: 'sat', result: 'lit' });
+  for (const fn of ['feFuncR', 'feFuncG', 'feFuncB'] as const) {
+    tf.appendChild(el(doc, fn, { type: 'linear', slope: p.brightness }));
+  }
+  filter.appendChild(tf);
+  add('feImage', { href: maps.spec, x: 0, y: 0, width: w, height: h, preserveAspectRatio: 'none', result: 'spec' });
+  add('feComposite', { in: 'lit', in2: 'spec', operator: 'arithmetic', k2: 1, k3: p.rim });
+  return filter;
+}
+
+function surfaceStyles(p: GlassParams, theme: Theme, tier: Tier): Record<string, string> {
+  const dark = theme === 'dark';
+  const shadows: string[] = [];
+  if (p.shadow > 0) {
+    const a = (dark ? 0.5 : 0.18) * p.shadow * 2;
+    shadows.push(`0 ${8 * p.shadow + 2}px ${24 * p.shadow + 6}px rgba(0,0,0,${a.toFixed(3)})`);
+  }
+  if (p.glow > 0) {
+    const g = (dark ? 0.18 : 0.35) * p.glow;
+    shadows.push(`inset 0 0 ${Math.max(p.bezel, 6)}px rgba(255,255,255,${g.toFixed(3)})`);
+  }
+  if (tier === 'lite' && p.rim > 0) {
+    // Lite tier has no specular map; approximate the rim with thin inset lines.
+    const r = p.rim;
+    const rad = (p.rimAngle * Math.PI) / 180;
+    const ox = Math.sin(rad);
+    const oy = -Math.cos(rad);
+    shadows.push(`inset ${(-ox * 1.5).toFixed(2)}px ${(-oy * 1.5).toFixed(2)}px 0.5px rgba(255,255,255,${(0.7 * r).toFixed(3)})`);
+    shadows.push(`inset ${(ox * 1).toFixed(2)}px ${(oy * 1).toFixed(2)}px 0.5px rgba(255,255,255,${(0.3 * r).toFixed(3)})`);
+  }
+  const tint = p.tint ?? (dark ? 'rgb(30,30,30)' : 'rgb(255,255,255)');
+  const amount = p.tint ? p.tintAmount : p.tintAmount * (dark ? 1.2 : 0.6);
+  return {
+    'background-color': `color-mix(in srgb, ${tint} ${(amount * 100).toFixed(1)}%, transparent)`,
+    'box-shadow': shadows.join(', ') || 'none',
+  };
+}
+
+/**
+ * Turn an element into liquid glass. Shape, size and radius come from the
+ * element's own styles. Touches the DOM only when called (SSR-safe import).
+ */
+export function attach(element: HTMLElement, options: AttachOptions = {}): RefractInstance {
+  const doc = element.ownerDocument;
+  const id = `rmx-refract-${++uid}`;
+  const saved = new Map<string, string>();
+  for (const prop of STYLE_PROPS) saved.set(prop, element.style.getPropertyValue(prop));
+
+  let opts: AttachOptions = { ...options };
+  let filterEl: SVGFilterElement | null = null;
+  let frame = 0;
+  let pending: Promise<void> = Promise.resolve();
+  let resolvePending: (() => void) | null = null;
+
+  const render = (): void => {
+    frame = 0;
+    const p = resolveParams(opts);
+    const tier: Tier = opts.tier ?? 'full';
+    const theme: Theme = opts.theme ?? 'light';
+    const rect = element.getBoundingClientRect();
+    // getBoundingClientRect includes transforms; offsetWidth is layout size.
+    const width = element.offsetWidth || rect.width;
+    const height = element.offsetHeight || rect.height;
+
+    for (const [k, v] of Object.entries(surfaceStyles(p, theme, tier))) {
+      element.style.setProperty(k, v);
+    }
+
+    const css = `blur(${p.blur}px) saturate(${p.saturation}) brightness(${p.brightness})`;
+    if (tier === 'full' && width > 0 && height > 0) {
+      const shape: Shape = { width, height, radius: readRadius(element, width, height) };
+      const next = buildFilter(doc, id, shape, p);
+      if (filterEl) filterEl.replaceWith(next);
+      else getDefs(doc).appendChild(next);
+      filterEl = next;
+      element.style.setProperty('backdrop-filter', `url(#${id})`);
+      element.style.setProperty('-webkit-backdrop-filter', css);
+    } else {
+      filterEl?.remove();
+      filterEl = null;
+      element.style.setProperty('backdrop-filter', css);
+      element.style.setProperty('-webkit-backdrop-filter', css);
+    }
+    resolvePending?.();
+    resolvePending = null;
+  };
+
+  const schedule = (): void => {
+    if (!resolvePending) pending = new Promise((r) => (resolvePending = r));
+    if (!frame) frame = requestAnimationFrame(render);
+  };
+
+  const ro = new ResizeObserver(schedule);
+  ro.observe(element);
+  render();
+
+  return {
+    update(next) {
+      opts = { ...opts, ...next };
+      schedule();
+    },
+    destroy() {
+      ro.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+      filterEl?.remove();
+      for (const [k, v] of saved) {
+        if (v) element.style.setProperty(k, v);
+        else element.style.removeProperty(k);
+      }
+      resolvePending?.();
+    },
+    ready: () => pending,
+  };
+}

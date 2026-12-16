@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ReFract bench</title>
+    <link rel="stylesheet" href="/src/bench.css" />
+  </head>
+  <body>
+    <aside id="panel">
+      <header>
+        <h1>ReFract <span>bench</span></h1>
+      </header>
+
+      <section>
+        <label class="row">Scene <select id="scene"></select></label>
+        <p id="scene-info" class="muted"></p>
+      </section>
+
+      <section>
+        <h2>View</h2>
+        <div class="seg" id="views">
+          <button data-view="ours">Ours</button>
+          <button data-view="reference">Apple</button>
+          <button data-view="side">Side by side</button>
+          <button data-view="onion">Onion</button>
+          <button data-view="swipe">Swipe</button>
+          <button data-view="difference">Difference</button>
+          <button data-view="heatmap">Heatmap</button>
+        </div>
+        <label class="row" id="mix-row">Mix <input id="mix" type="range" min="0" max="100" value="50" /></label>
+        <div class="row">
+          <label>Zoom
+            <select id="zoom"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+          </label>
+          <label>Tier
+            <select id="tier"><option value="full">full</option><option value="lite">lite</option></select>
+          </label>
+        </div>
+      </section>
+
+      <section>
+        <h2>Score</h2>
+        <button id="score-btn" class="primary">Score this scene</button>
+        <div id="score-out" class="muted">Needs an Apple reference capture for this scene.</div>
+      </section>
+
+      <section>
+        <h2>Mark a problem</h2>
+        <button id="mark-btn">Mark mode: off</button>
+        <p class="muted">Turn on, then drag a box over the problem area.</p>
+        <ul id="feedback-list"></ul>
+      </section>
+
+      <section>
+        <h2>Parameters <span id="profile-key" class="muted"></span></h2>
+        <div id="params"></div>
+        <div class="row">
+          <button id="save-profile" class="primary">Save profile</button>
+          <button id="reset-profile">Reset</button>
+          <button id="copy-json">Copy JSON</button>
+        </div>
+      </section>
+    </aside>
+
+    <main id="viewport">
+      <div id="viewer">
+        <div class="pane" id="pane-ours"><iframe id="ours" title="Our render"></iframe></div>
+        <div class="pane" id="pane-ref">
+          <img id="reference" alt="Apple reference" />
+          <div id="no-ref">No Apple reference yet.<br />Run the capture script (see bench/README.md).</div>
+        </div>
+        <img id="heatmap" alt="Difference heatmap" />
+        <div id="mark-layer"><div id="mark-box"></div></div>
+      </div>
+      <form id="mark-form" hidden>
+        <select id="mark-cat">
+          <option value="refraction">Refraction / bending</option>
+          <option value="rim">Rim / highlight</option>
+          <option value="blur">Blur / frost</option>
+          <option value="colour">Colour / brightness / tint</option>
+          <option value="shadow">Shadow</option>
+          <option value="shape">Shape / corners</option>
+          <option value="other">Other</option>
+        </select>
+        <textarea id="mark-note" rows="3" placeholder="What's wrong here?" required></textarea>
+        <div class="row"><button class="primary" type="submit">Save note</button><button type="button" id="mark-cancel">Cancel</button></div>
+      </form>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -16,6 +16,8 @@ export interface LensOptions {
   profile: number;
   rimAngle: number;
   rimSharpness: number;
+  /** Width of the specular rim line, CSS px. */
+  rimWidth: number;
 }
 
 /**
@@ -84,48 +86,59 @@ function maxRefract(profile: number): number {
 }
 
 export interface LensMaps {
+  /** Map size in pixels (= CSS size × scale). */
   width: number;
   height: number;
   /** RGBA. R/G encode x/y displacement around 128; B unused; A = 255. */
   displacement: Uint8ClampedArray;
-  /** RGBA. White with alpha = specular intensity. */
+  /** RGBA. White with alpha = specular (rim) intensity. */
   specular: Uint8ClampedArray;
-  /** Largest absolute displacement encoded, in px. feDisplacementMap scale = 2 × this. */
+  /** Largest absolute displacement encoded, in CSS px. feDisplacementMap scale = 2 × this. */
   maxDisplacement: number;
 }
 
-/** Build displacement + specular maps at 1 map pixel per CSS px. */
-export function buildLensMaps(shape: Shape, opts: LensOptions): LensMaps {
-  const w = Math.max(1, Math.round(shape.width));
-  const h = Math.max(1, Math.round(shape.height));
+/**
+ * Build displacement + specular maps.
+ * Positive refraction samples *inward* (the curved edge magnifies what is under
+ * the glass, like Apple's), which also never reads outside the element.
+ * `scale` = map pixels per CSS px (use devicePixelRatio for a crisp rim).
+ */
+export function buildLensMaps(shape: Shape, opts: LensOptions, scale = 1): LensMaps {
+  const w = Math.max(1, Math.round(shape.width * scale));
+  const h = Math.max(1, Math.round(shape.height * scale));
   const displacement = new Uint8ClampedArray(w * h * 4);
   const specular = new Uint8ClampedArray(w * h * 4);
   const maxD = Math.max(Math.abs(opts.refraction), 1e-3);
   const bezel = Math.max(opts.bezel, 1e-3);
+  const rimW = Math.max(opts.rimWidth, 0.25);
   const la = (opts.rimAngle * Math.PI) / 180;
   // Light direction (screen space, y down): 0° = from top.
   const lx = Math.sin(la);
   const ly = -Math.cos(la);
+  const px = 1 / scale; // one map pixel in CSS px
 
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4;
-      const { d, nx, ny } = roundedRectSdf(x + 0.5, y + 0.5, shape);
-      const depth = -d; // px inside the edge
+      const { d, nx, ny } = roundedRectSdf((x + 0.5) * px, (y + 0.5) * px, shape);
+      const depth = -d; // CSS px inside the edge
+      // Anti-aliased coverage of the outline over one map pixel.
+      const cover = Math.min(1, Math.max(0, depth / px + 0.5));
       let dx = 0;
       let dy = 0;
       let spec = 0;
-      if (depth > 0 && depth < bezel) {
-        const t = depth / bezel;
-        const k = refractionCurve(t, opts.profile) * opts.refraction;
-        // Positive refraction samples from outward: the rim shows what lies beyond it.
-        dx = nx * k;
-        dy = ny * k;
-        // Specular: rim facing the light (and its opposite, weaker) catches it,
-        // concentrated at the outer lip.
+      if (cover > 0 && depth < bezel) {
+        const t = Math.max(depth, 0) / bezel;
+        const k = refractionCurve(t, opts.profile) * opts.refraction * cover;
+        dx = -nx * k;
+        dy = -ny * k;
+      }
+      if (cover > 0 && depth < rimW * 3) {
+        // Thin rim line, brightest where the edge faces the light (and, weaker, away from it).
         const facing = nx * lx + ny * ly;
-        const lip = Math.pow(1 - t, opts.rimSharpness);
-        spec = lip * (Math.max(facing, 0) + 0.45 * Math.max(-facing, 0));
+        const dir = 0.25 + 0.75 * Math.max(facing, 0) + 0.4 * Math.max(-facing, 0);
+        const lip = Math.pow(Math.max(0, 1 - Math.max(depth, 0) / (rimW * 3)), opts.rimSharpness);
+        spec = Math.min(1, dir * lip) * cover;
       }
       displacement[i] = 128 + (dx / maxD) * 127;
       displacement[i + 1] = 128 + (dy / maxD) * 127;
@@ -134,7 +147,7 @@ export function buildLensMaps(shape: Shape, opts: LensOptions): LensMaps {
       specular[i] = 255;
       specular[i + 1] = 255;
       specular[i + 2] = 255;
-      specular[i + 3] = Math.min(1, spec) * 255;
+      specular[i + 3] = spec * 255;
     }
   }
   return { width: w, height: h, displacement, specular, maxDisplacement: maxD };

@@ -25,7 +25,7 @@ export interface RegionScore {
 
 export interface SceneScore {
   sceneId: string;
-  /** 0–100 summary: equal parts structure (SSIM) and colour (ΔE). */
+  /** 0–100 summary: equal parts structure (SSIM) and colour (ΔE), edge band weighted like the whole. */
   score: number;
   regions: Record<RegionName, RegionScore>;
   /** Crop in points used for scoring. */
@@ -222,8 +222,11 @@ export function compare(ref: Rgba, ours: Rgba, scene: Scene, device: Device): {
     interior: regionScore(p, REGION_CODE.interior),
     shadow: regionScore(p, REGION_CODE.shadow),
   };
-  const all = regions.all;
-  const score = 100 * (0.5 * Math.max(0, all.ssim) + 0.5 * Math.max(0, 1 - all.deltaE / 20));
+  // The edge band carries as much weight as the whole area: artifacts and rim
+  // problems live in a thin strip that a plain average would hide.
+  const mix = (f: (r: RegionScore) => number): number => 0.5 * f(regions.all) + 0.5 * f(regions.edge);
+  const score =
+    100 * (0.5 * Math.max(0, mix((r) => r.ssim)) + 0.5 * Math.max(0, mix((r) => 1 - r.deltaE / 20)));
   return {
     score: { sceneId: scene.id, score, regions, crop: cropOf(scene, device) },
     heatmap: heatmap(p, ref),

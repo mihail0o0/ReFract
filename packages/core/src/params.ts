@@ -9,7 +9,7 @@ export type Theme = 'light' | 'dark';
 export interface GlassParams {
   /** Width of the curved edge zone where light bends. */
   bezel: number;
-  /** Max sideways displacement of the backdrop at the edge (refraction strength). */
+  /** Max sideways displacement at the edge (refraction strength). Positive bends inward (magnifies). */
   refraction: number;
   /** Surface curvature exponent: 2 = round bead, higher = flatter top with sharper edge. */
   profile: number;
@@ -25,8 +25,12 @@ export interface GlassParams {
   rim: number;
   /** Light direction for the rim, degrees (0 = from top, clockwise). */
   rimAngle: number;
-  /** Rim sharpness: higher = thinner, crisper highlight line. */
+  /** Rim falloff: higher = crisper highlight line. */
   rimSharpness: number;
+  /** Width of the rim line, px. */
+  rimWidth: number;
+  /** Rim colour: 0 = the backdrop's own colour (vivid), 1 = pure white. */
+  rimWhite: number;
   /** Soft inner glow along the edge (0–1). */
   glow: number;
   /** Colour wash over the glass (any CSS colour), or null. */
@@ -52,7 +56,9 @@ export const DEFAULT_PARAMS: Readonly<GlassParams> = {
   brightness: 1.05,
   rim: 0.6,
   rimAngle: -45,
-  rimSharpness: 3,
+  rimSharpness: 2,
+  rimWidth: 1.5,
+  rimWhite: 0.5,
   glow: 0.25,
   tint: null,
   tintAmount: 0.12,
@@ -80,6 +86,8 @@ export const PARAM_SCHEMA: readonly ParamSpec[] = [
   { key: 'rim', label: 'Rim', min: 0, max: 1.5, step: 0.01, group: 'surface' },
   { key: 'rimAngle', label: 'Rim angle', min: -180, max: 180, step: 1, group: 'surface' },
   { key: 'rimSharpness', label: 'Rim sharpness', min: 0.5, max: 12, step: 0.1, group: 'surface' },
+  { key: 'rimWidth', label: 'Rim width', min: 0.25, max: 8, step: 0.05, group: 'surface' },
+  { key: 'rimWhite', label: 'Rim whiteness', min: 0, max: 1, step: 0.01, group: 'surface' },
   { key: 'glow', label: 'Inner glow', min: 0, max: 1, step: 0.01, group: 'surface' },
   { key: 'tintAmount', label: 'Tint amount', min: 0, max: 1, step: 0.01, group: 'surface' },
   { key: 'shadow', label: 'Shadow', min: 0, max: 1, step: 0.01, group: 'surface' },

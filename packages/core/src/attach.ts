@@ -67,13 +67,14 @@ function buildFilter(
   id: string,
   shape: Shape,
   p: GlassParams,
+  dpr: number,
 ): SVGFilterElement {
-  const w = Math.round(shape.width);
-  const h = Math.round(shape.height);
-  const key = [w, h, shape.radius, p.bezel, p.refraction, p.profile, p.rimAngle, p.rimSharpness].join('|');
+  const w = shape.width;
+  const h = shape.height;
+  const key = [w, h, dpr, shape.radius, p.bezel, p.refraction, p.profile, p.rimAngle, p.rimSharpness, p.rimWidth].join('|');
   let maps = mapCache.get(key);
   if (!maps) {
-    const m = buildLensMaps(shape, p);
+    const m = buildLensMaps(shape, p, dpr);
     maps = {
       disp: toDataUrl(doc, m.width, m.height, m.displacement),
       spec: toDataUrl(doc, m.width, m.height, m.specular),
@@ -96,11 +97,17 @@ function buildFilter(
   const add = <K extends keyof SVGElementTagNameMap>(
     tag: K,
     attrs: Record<string, string | number>,
+    children: [keyof SVGElementTagNameMap, Record<string, string | number>][] = [],
   ): void => {
-    filter.appendChild(el(doc, tag, attrs));
+    const node = el(doc, tag, attrs);
+    for (const [ct, ca] of children) node.appendChild(el(doc, ct, ca));
+    filter.appendChild(node);
   };
+  const rgb = (attrs: Record<string, string | number>): [keyof SVGElementTagNameMap, Record<string, string | number>][] =>
+    (['feFuncR', 'feFuncG', 'feFuncB'] as const).map((f) => [f, attrs]);
 
-  add('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: p.blur, edgeMode: 'duplicate', result: 'blur' });
+  // The frost (blur) is done by CSS before this filter: Chromium's CSS blur
+  // samples past the element edge, the SVG one would smear the edge row inward.
   add('feImage', { href: maps.disp, x: 0, y: 0, width: w, height: h, preserveAspectRatio: 'none', result: 'map' });
 
   const scale = 2 * maps.max * Math.sign(p.refraction || 1);
@@ -112,37 +119,25 @@ function buildFilter(
       ['b', 1 - spread, '0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0'],
     ];
     for (const [c, mult, matrix] of channels) {
-      add('feDisplacementMap', {
-        in: 'blur',
-        in2: 'map',
-        scale: scale * mult,
-        xChannelSelector: 'R',
-        yChannelSelector: 'G',
-        result: `d${c}`,
-      });
+      add('feDisplacementMap', { in: 'SourceGraphic', in2: 'map', scale: scale * mult, xChannelSelector: 'R', yChannelSelector: 'G', result: `d${c}` });
       add('feColorMatrix', { in: `d${c}`, type: 'matrix', values: matrix, result: c });
     }
     add('feComposite', { in: 'r', in2: 'g', operator: 'arithmetic', k2: 1, k3: 1, result: 'rg' });
     add('feComposite', { in: 'rg', in2: 'b', operator: 'arithmetic', k2: 1, k3: 1, result: 'refr' });
   } else {
-    add('feDisplacementMap', {
-      in: 'blur',
-      in2: 'map',
-      scale,
-      xChannelSelector: 'R',
-      yChannelSelector: 'G',
-      result: 'refr',
-    });
+    add('feDisplacementMap', { in: 'SourceGraphic', in2: 'map', scale, xChannelSelector: 'R', yChannelSelector: 'G', result: 'refr' });
   }
 
   add('feColorMatrix', { in: 'refr', type: 'saturate', values: p.saturation, result: 'sat' });
-  const tf = el(doc, 'feComponentTransfer', { in: 'sat', result: 'lit' });
-  for (const fn of ['feFuncR', 'feFuncG', 'feFuncB'] as const) {
-    tf.appendChild(el(doc, fn, { type: 'linear', slope: p.brightness }));
-  }
-  filter.appendChild(tf);
+  add('feComponentTransfer', { in: 'sat', result: 'lit' }, rgb({ type: 'linear', slope: p.brightness }));
+
+  // Rim: the backdrop's own colour, made vivid and lifted toward white, along a thin line.
   add('feImage', { href: maps.spec, x: 0, y: 0, width: w, height: h, preserveAspectRatio: 'none', result: 'spec' });
-  add('feComposite', { in: 'lit', in2: 'spec', operator: 'arithmetic', k2: 1, k3: p.rim });
+  add('feColorMatrix', { in: 'lit', type: 'saturate', values: 2.2, result: 'vivid' });
+  add('feComponentTransfer', { in: 'vivid', result: 'rimcol' }, rgb({ type: 'linear', slope: 1 - p.rimWhite, intercept: p.rimWhite }));
+  add('feComposite', { in: 'rimcol', in2: 'spec', operator: 'in', result: 'rimmask' });
+  add('feComponentTransfer', { in: 'rimmask', result: 'rim' }, [['feFuncA', { type: 'linear', slope: Math.min(p.rim, 1) }]]);
+  add('feBlend', { in: 'rim', in2: 'lit', mode: 'normal' });
   return filter;
 }
 
@@ -207,11 +202,12 @@ export function attach(element: HTMLElement, options: AttachOptions = {}): Refra
     const css = `blur(${p.blur}px) saturate(${p.saturation}) brightness(${p.brightness})`;
     if (tier === 'full' && width > 0 && height > 0) {
       const shape: Shape = { width, height, radius: readRadius(element, width, height) };
-      const next = buildFilter(doc, id, shape, p);
+      const dpr = Math.min(3, Math.max(1, doc.defaultView?.devicePixelRatio ?? 1));
+      const next = buildFilter(doc, id, shape, p, dpr);
       if (filterEl) filterEl.replaceWith(next);
       else getDefs(doc).appendChild(next);
       filterEl = next;
-      element.style.setProperty('backdrop-filter', `url(#${id})`);
+      element.style.setProperty('backdrop-filter', `blur(${p.blur}px) url(#${id})`);
       element.style.setProperty('-webkit-backdrop-filter', css);
     } else {
       filterEl?.remove();

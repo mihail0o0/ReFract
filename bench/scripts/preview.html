@@ -50,6 +50,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 #glass.pill{width:240px;height:64px;border-radius:32px}
 #glass.round{width:120px;height:120px;border-radius:60px}
 #glass.dark{color:#fffa}
+.sbs{display:grid;gap:20px}
 .presets{display:grid;grid-template-columns:minmax(0,402px) 1fr;gap:24px;align-items:start}
 @media (max-width:760px){.presets{grid-template-columns:1fr}}
 .cc{margin:0}.cc img{display:block;width:100%;height:auto;border-radius:16px}
@@ -110,6 +111,10 @@ select{font:inherit;font-size:16px;width:100%;min-height:44px;padding:0 10px;bor
       <div class="note" id="tier"></div>
     </div>
   </div>
+
+  <h2>Side by side: Apple vs ours</h2>
+  <p class="soft">Every test again, Apple on the left, ReFract on the right.</p>
+  <div class="sbs" id="sbs"></div>
 </main>
 <script src="core.js"></script>
 <script>
@@ -147,6 +152,10 @@ function render() {
   </article>`).join('');
   document.querySelectorAll('#grid .cmp').forEach(wire);
 }
+$('sbs').innerHTML = DATA.rows.map((r) => `<article class="card">
+  <div class="row"><h3>${esc(r.title)}</h3><span class="score">${r.score.toFixed(1)}</span></div>
+  ${side(r.id)}
+</article>`).join('');
 const first = DATA.rows[0];
 $('hero').innerHTML = swipe(first.id);
 wire($('hero'));

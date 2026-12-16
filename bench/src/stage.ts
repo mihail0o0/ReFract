@@ -3,6 +3,7 @@
  * the headless scorer, and inside an iframe by the bench UI (live params via postMessage).
  */
 import { attach, type AttachOptions, type GlassParams } from '@remenex/refract-core';
+import { applySquircle } from './squircle';
 import { radiusOf, type SceneFile } from './scene';
 import sceneFile from '../scenes/scenes.json';
 
@@ -41,9 +42,13 @@ Object.assign(glass.style, {
   height: `${g.height}px`,
   borderRadius: `${radiusOf(g)}px`,
 });
+// Apple's reference shapes use continuous corners (capsules are unaffected).
+const SMOOTHING = 0.6;
+applySquircle(glass, radiusOf(g), SMOOTHING, g.width, g.height);
 
 function options(): AttachOptions {
-  return { ...params, ...(g.tint ? { tint: g.tint } : {}), theme: scene.appearance, tier };
+  // Bench profiles are raw internal params (the tuner works on those).
+  return { params, cornerSmoothing: SMOOTHING, cornerRadius: radiusOf(g), ...(g.tint ? { tint: g.tint } : {}), theme: scene.appearance, tier };
 }
 
 const loaded = new Promise<void>((r) => {

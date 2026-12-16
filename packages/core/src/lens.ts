@@ -11,7 +11,7 @@ export interface Shape {
   radius: number;
   /**
    * Corner curve exponent: 2 = circular arc (plain border-radius), higher =
-   * superellipse ("continuous" iOS-style corner, CSS `corner-shape: superellipse()`).
+   * superellipse ("continuous" iOS-style corner).
    */
   exponent?: number;
 }

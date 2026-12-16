@@ -10,8 +10,6 @@ export interface RefractInstance {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const STYLE_PROPS = [
-  'border-radius',
-  'corner-shape',
   'backdrop-filter',
   '-webkit-backdrop-filter',
   'background-color',
@@ -235,31 +233,13 @@ export function attach(element: HTMLElement, options: AttachOptions = {}): Refra
   let frame = 0;
   let pending: Promise<void> = Promise.resolve();
   let resolvePending: (() => void) | null = null;
-  // Continuous corners: the designer's radius, remembered before we restyle it.
-  let designRadius: number | null = null;
-  const cornerShapeOk = !!doc.defaultView?.CSS?.supports?.('corner-shape', 'superellipse(2)');
-  const restoreCorners = (): void => {
-    if (designRadius === null) return;
-    for (const prop of ['border-radius', 'corner-shape']) {
-      const v = saved.get(prop);
-      if (v) element.style.setProperty(prop, v);
-      else element.style.removeProperty(prop);
-    }
-    designRadius = null;
-  };
-  const cornerShape = (p: GlassParams, width: number, height: number): Shape => {
-    const r = designRadius ?? readRadius(element, width, height);
-    if (p.smoothing > 0 && cornerShapeOk && width > 0 && height > 0) {
-      const c = smoothCorner(r, p.smoothing, width, height);
-      if (c.exponent > 2.001) {
-        designRadius = r;
-        element.style.setProperty('border-radius', `${c.radius.toFixed(2)}px`);
-        element.style.setProperty('corner-shape', `superellipse(${Math.log2(c.exponent).toFixed(4)})`);
-        return { width, height, radius: c.radius, exponent: c.exponent };
-      }
-    }
-    restoreCorners();
-    return { width, height, radius: readRadius(element, width, height) };
+  // Shape comes from the element's own styles; the library never restyles it.
+  // `cornerSmoothing` only tells the lens that the corners are drawn smoothed
+  // by something else (e.g. a squircle helper), so the maps match that outline.
+  const cornerShape = (width: number, height: number): Shape => {
+    const r = opts.cornerRadius ?? readRadius(element, width, height);
+    const c = smoothCorner(r, opts.cornerSmoothing ?? 0, width, height);
+    return { width, height, radius: c.radius, exponent: c.exponent };
   };
 
   const render = (): void => {
@@ -277,7 +257,7 @@ export function attach(element: HTMLElement, options: AttachOptions = {}): Refra
       element.style.setProperty(k, v);
     }
 
-    const shape = cornerShape(p, width, height);
+    const shape = cornerShape(width, height);
     const css = `blur(${p.blur}px) saturate(${p.saturation}) brightness(${p.brightness})`;
     if (tier === 'full' && width > 0 && height > 0) {
       const dpr = Math.min(3, Math.max(1, doc.defaultView?.devicePixelRatio ?? 1));

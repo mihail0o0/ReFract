@@ -13,4 +13,15 @@ export {
   type Theme,
   type Tier,
 } from './params.ts';
-export { buildLensMaps, roundedRectSdf, surfaceHeight, refractionCurve, type Shape } from './lens.ts';
+export { buildLensMaps, roundedRectSdf, smoothCorner, surfaceHeight, refractionCurve, type Shape } from './lens.ts';
+export {
+  CONFIG_SPEC,
+  configSpec,
+  configToParams,
+  normalizeConfigValue,
+  paramsToConfig,
+  type ConfigKey,
+  type ConfigSpec,
+  type GlassConfig,
+} from './config.ts';
+export { bezelScale, frostScale } from './attach.ts';

@@ -1,5 +1,5 @@
 {
-  "bezel": 19.5,
+  "bezel": 20,
   "refraction": 38,
   "profile": 2.4,
   "chromatic": 0.05,
@@ -15,7 +15,6 @@
   "glow": 0,
   "tintAmount": 0.7,
   "gloss": 0,
-  "smoothing": 0.6,
   "shadowOpacity": 0.12,
   "shadowBlur": 32,
   "shadowY": 4

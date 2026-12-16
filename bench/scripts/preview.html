@@ -51,6 +51,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 #glass.round{width:120px;height:120px;border-radius:60px}
 #glass.dark{color:#fffa}
 .sbs{display:grid;gap:20px}
+.knob{margin-top:10px}.knob label{display:flex;justify-content:space-between;margin:0 0 2px}.knob output{font:600 14px ui-monospace,Menlo,monospace;color:var(--ink)}
+.knob input{width:100%;accent-color:var(--blue)}.knob small{display:block;color:var(--soft);font-size:12px;line-height:1.35}
+.reset{margin-top:12px;font:inherit;font-size:14px;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.code{margin:16px 0 0}.code pre{margin:6px 0 0;padding:14px 16px;border-radius:12px;background:var(--card);overflow-x:auto;font:13px/1.6 ui-monospace,Menlo,monospace;white-space:pre-wrap}
 .presets{display:grid;grid-template-columns:minmax(0,402px) 1fr;gap:24px;align-items:start}
 @media (max-width:760px){.presets{grid-template-columns:1fr}}
 .cc{margin:0}.cc img{display:block;width:100%;height:auto;border-radius:16px}
@@ -97,8 +101,8 @@ select{font:inherit;font-size:16px;width:100%;min-height:44px;padding:0 10px;bor
     </div>
   </div>
 
-  <h2>Try ours live</h2>
-  <p class="soft">Drag the glass around. This is the current library, running in your browser.</p>
+  <h2>Try ours live, and configure it</h2>
+  <p class="soft">Drag the glass around. This is the current library, running in your browser. Move the sliders and copy the attributes underneath straight into Webflow.</p>
   <div class="live">
     <div id="stage"><div id="glass">ReFract</div></div>
     <div>
@@ -108,9 +112,12 @@ select{font:inherit;font-size:16px;width:100%;min-height:44px;padding:0 10px;bor
       <select id="shape"><option value="panel">Panel</option><option value="pill">Pill</option><option value="round">Round</option></select>
       <label for="look">Look</label>
       <select id="look"><option value="panel">panel (regular), light</option><option value="panel-dark">panel (regular), dark</option><option value="clear">clear</option><option value="control">control</option><option value="dock">dock</option><option value="button">button</option><option value="button-dark">button, dark</option></select>
+      <div id="knobs"></div>
+      <button type="button" id="reset" class="reset">Reset to preset</button>
       <div class="note" id="tier"></div>
     </div>
   </div>
+  <figure class="code"><figcaption class="soft">Attributes for this glass (only what differs from the preset)</figcaption><pre id="snippet"></pre></figure>
 
   <h2>Side by side: Apple vs ours</h2>
   <p class="soft">Every test again, Apple on the left, ReFract on the right.</p>
@@ -176,11 +183,46 @@ const tier = chromium ? 'full' : 'lite';
 $('tier').textContent = chromium
   ? 'Your browser runs the full version (real refraction).'
   : 'Your browser gets the lite fallback (no refraction yet; it is still being built). Open this page in Chrome, Edge or Arc to see the full version.';
-const look = () => {
+const RC = window.RefractCore;
+let cfg = {};
+const base = () => {
   const k = $('look').value;
-  return { preset: k.replace(/-dark$/, ''), theme: k.endsWith('dark') ? 'dark' : 'light', tier };
+  return { preset: k.replace(/-dark$/, ''), theme: k.endsWith('dark') ? 'dark' : 'light' };
 };
-const inst = window.RefractCore ? RefractCore.attach(glass, look()) : null;
+const defaults = () => RC.paramsToConfig(RC.resolveParams(base()));
+const look = () => ({ ...base(), ...cfg, tier });
+const fmt = (s, v) => s.kind === 'deg' ? `${v}°` : s.kind === 'px' ? `${v}px` : v.toFixed(2);
+function buildKnobs() {
+  const d = defaults();
+  cfg = {};
+  $('knobs').innerHTML = RC.CONFIG_SPEC.map((s) => `<div class="knob">
+    <label for="k-${s.key}"><span>${esc(s.label)}</span><output id="o-${s.key}">${fmt(s, d[s.key])}</output></label>
+    <input type="range" id="k-${s.key}" data-key="${s.key}" min="${s.min}" max="${s.max}" step="${s.kind === 'unit' ? 0.01 : 1}" value="${d[s.key]}">
+    <small>${esc(s.help)}</small></div>`).join('');
+  $('knobs').querySelectorAll('input').forEach((input) => input.addEventListener('input', () => {
+    const s = RC.CONFIG_SPEC.find((x) => x.key === input.dataset.key);
+    const v = Number(input.value);
+    cfg[s.key] = v;
+    $(`o-${s.key}`).textContent = fmt(s, v);
+    inst?.update(look());
+    snippet();
+  }));
+  snippet();
+}
+function snippet() {
+  const b = base();
+  const d = defaults();
+  const attrs = [b.preset === 'panel' ? 'rmx-refract' : `rmx-refract="${b.preset}"`];
+  if (b.theme === 'dark') attrs.push('rmx-refract-theme="dark"');
+  for (const s of RC.CONFIG_SPEC) {
+    const v = cfg[s.key];
+    if (v !== undefined && v !== d[s.key]) attrs.push(`rmx-refract-${s.key}="${v}"`);
+  }
+  $('snippet').textContent = `<div ${attrs.join('\n     ')}>…</div>`;
+}
+const inst = RC ? RC.attach(glass, look()) : null;
+if (RC) buildKnobs();
+$('reset').addEventListener('click', () => { buildKnobs(); inst?.update({ ...look(), ...defaults() }); });
 const setBg = () => { $('stage').style.backgroundImage = `url(img/bg-${$('bg').value}.webp)`; };
 setBg();
 $('bg').addEventListener('change', setBg);
@@ -190,7 +232,10 @@ $('shape').addEventListener('change', () => {
 });
 $('look').addEventListener('change', () => {
   glass.classList.toggle('dark', $('look').value.endsWith('dark'));
-  inst?.update(look());
+  // New preset: start from its own defaults (clear old slider values).
+  const reset = Object.fromEntries(RC.CONFIG_SPEC.map((s) => [s.key, undefined]));
+  buildKnobs();
+  inst?.update({ ...reset, ...look() });
 });
 let drag = null;
 glass.addEventListener('pointerdown', (e) => {

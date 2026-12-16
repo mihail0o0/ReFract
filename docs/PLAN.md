@@ -99,8 +99,11 @@ one, so every improvement is the library, not a bench-only prototype.
 
 - [~] first-pass renderer exists (lens maps, SVG filter, rim, glow, basic lite) — tuning starts once references land
 - [x] gloss param (soft light-side highlight band inside the bezel) and presets in core as data: `panel`/`pill`/`card` (regular glass, tuned), `clear`, `control`, `dock`, `button` (Control Center look); light + dark variants. Demo: `bench/demos/control-center.html`
-- [x] Apple-measured optics: smooth `(1−t)^p` edge bend (38pt peak, 19.5pt zone, narrower on small glass), continuous corners (`smoothing`, CSS `corner-shape`), soft unclipped rim, size-adaptive frost. Bench mean 90.6.
-- [ ] dark + clear variants still need a tuning pass (dark rim/interior colour, clear frost)
+- [x] Apple-measured optics: smooth `(1−t)^p` edge bend (38pt peak, 19.5pt zone, narrower on small glass), continuous corners (lens follows them via `cornerSmoothing`; drawing them is left to a squircle helper), soft unclipped rim, size-adaptive frost. Bench mean 90.6.
+- [x] dark (ambient colour wash, 81 → 88) and clear (Apple bend, 80 → 95) tuned. Bench mean 92.6.
+- [x] public config: `GlassConfig` in core (blur, bend, edge, rim, gloss, dispersion, shadow, light) + attribute parser in `packages/attributes`; preview has a live configurator
+- [ ] attributes package: DOM scanner + MutationObserver + CDN build (`Refract` global)
+- [ ] preview/bench corners via Remenex squircle helper (currently a CSS `corner-shape` stand-in in `bench/src/squircle.ts`)
 - [ ] `core`: `attach(el, opts) → { update, destroy }`, fully typed options,
       SSR-safe (no `window`/`document` at import)
 - [ ] Displacement map generator: per element from size + computed

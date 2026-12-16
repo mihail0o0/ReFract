@@ -1,3 +1,5 @@
+import { configToParams, type GlassConfig } from './config.ts';
+
 /** Rendering tier. `full` = SVG refraction (Chromium), `lite` = CSS-only fallback. */
 export type Tier = 'full' | 'lite';
 export type Theme = 'light' | 'dark';
@@ -50,12 +52,6 @@ export interface GlassParams {
    * glass carries the average colour around it, as Apple's dark glass does.
    */
   ambient: number;
-  /**
-   * Corner smoothing (0–1), like Figma's: iOS-style continuous corners that
-   * start curving earlier along each side. Apple ≈ 0.6. Needs CSS
-   * `corner-shape` (Chromium); elsewhere corners stay plain. 0 = off.
-   */
-  smoothing: number;
   /** Drop shadow opacity (0–1). */
   shadowOpacity: number;
   /** Drop shadow softness (CSS blur radius, px). */
@@ -64,11 +60,31 @@ export interface GlassParams {
   shadowY: number;
 }
 
-export interface AttachOptions extends Partial<GlassParams> {
-  /** Named look to start from; explicit params override it. Default `panel`. */
+/**
+ * Options for attach(). The public settings (GlassConfig: blur, bend, edge,
+ * rim, gloss, dispersion, shadow, light) are what designers use; `params`
+ * reaches the raw internal tuning values and is for the bench / power users.
+ */
+export interface AttachOptions extends GlassConfig {
+  /** Named look to start from; settings override it. Default `panel`. */
   preset?: PresetName;
+  /** Colour wash over the glass (any CSS colour). */
+  tint?: string | null;
   tier?: Tier;
   theme?: Theme;
+  /**
+   * If the element's corners are smoothed by something else (a squircle helper,
+   * Figma-style smoothing 0–1, iOS ≈ 0.6), say so here so the bend follows that
+   * outline. ReFract never changes the element's shape itself.
+   */
+  cornerSmoothing?: number;
+  /**
+   * The designer's corner radius in px, when the element's own border-radius
+   * no longer says it (a corner helper may restyle it). Read from CSS if omitted.
+   */
+  cornerRadius?: number;
+  /** Advanced: raw internal params, applied after the preset and before the public settings. */
+  params?: Partial<GlassParams>;
 }
 
 export const DEFAULT_PARAMS: Readonly<GlassParams> = {
@@ -90,7 +106,6 @@ export const DEFAULT_PARAMS: Readonly<GlassParams> = {
   tintAmount: 0.12,
   gloss: 0,
   ambient: 0,
-  smoothing: 0,
   // Measured on Apple's regular glass: ~6–7% darker just below, gone by ~35pt.
   shadowOpacity: 0.12,
   shadowBlur: 32,
@@ -124,7 +139,6 @@ export const PARAM_SCHEMA: readonly ParamSpec[] = [
   { key: 'glow', label: 'Inner glow', min: 0, max: 1, step: 0.01, group: 'surface' },
   { key: 'gloss', label: 'Gloss', min: 0, max: 1.5, step: 0.01, group: 'surface' },
   { key: 'ambient', label: 'Ambient colour', min: 0, max: 1, step: 0.01, group: 'optics' },
-  { key: 'smoothing', label: 'Corner smoothing', min: 0, max: 1, step: 0.01, group: 'surface' },
   { key: 'tintAmount', label: 'Tint amount', min: 0, max: 1, step: 0.01, group: 'surface' },
   { key: 'shadowOpacity', label: 'Shadow opacity', min: 0, max: 0.4, step: 0.005, group: 'surface' },
   { key: 'shadowBlur', label: 'Shadow softness', min: 0, max: 80, step: 0.5, group: 'surface' },
@@ -139,9 +153,9 @@ export interface Preset {
 
 // Regular glass, tuned on the bench against Apple's `.glassEffect(.regular)`.
 const REGULAR_LIGHT: Partial<GlassParams> = {
-  bezel: 19.5, refraction: 38, profile: 2.4, chromatic: 0.05, blur: 6, saturation: 1.8, brightness: 1.05,
+  bezel: 20, refraction: 38, profile: 2.4, chromatic: 0.05, blur: 6, saturation: 1.8, brightness: 1.05,
   rim: 0.45, rimAngle: 0, rimSharpness: 1.5, rimWidth: 1.5, rimWhite: 0.8, rimDirection: 0,
-  glow: 0, tintAmount: 0.7, smoothing: 0.6, shadowOpacity: 0.12, shadowBlur: 32, shadowY: 4,
+  glow: 0, tintAmount: 0.7, shadowOpacity: 0.12, shadowBlur: 32, shadowY: 4,
 };
 // Dark: the backdrop dimmed (not greyed) plus a wide ambient colour wash, so it
 // reads warm over colourful content like Apple's. Tuned on the bench (81 → 88).
@@ -153,16 +167,16 @@ const REGULAR: Preset = { light: REGULAR_LIGHT, dark: REGULAR_DARK };
 
 // Clear glass (`.glassEffect(.clear)`): nearly no frosting, no shadow.
 const CLEAR_LIGHT: Partial<GlassParams> = {
-  bezel: 19.5, refraction: 38, profile: 2.4, chromatic: 0.05, blur: 2, saturation: 0.8, brightness: 1.15,
+  bezel: 20, refraction: 38, profile: 2.4, chromatic: 0.05, blur: 2, saturation: 0.8, brightness: 1.15,
   rim: 0.5, rimAngle: 0, rimSharpness: 1, rimWidth: 1, rimWhite: 0.6, rimDirection: 0,
-  glow: 0, tintAmount: 0, smoothing: 0.6, shadowOpacity: 0,
+  glow: 0, tintAmount: 0, shadowOpacity: 0,
 };
 
 // Control Center look: clear, whole-shape lens, light from top-left, glossy bead edge.
 const CONTROL_BASE: Partial<GlassParams> = {
   blur: 1.5, saturation: 1.3, brightness: 1.08, tintAmount: 0.08, chromatic: 0.15,
   rim: 1.4, rimWidth: 1.5, rimWhite: 0.85, rimDirection: 0.75, rimAngle: -40, rimSharpness: 1.2,
-  shadowOpacity: 0.1, shadowBlur: 24, shadowY: 4, glow: 0.15, smoothing: 0.6,
+  shadowOpacity: 0.1, shadowBlur: 24, shadowY: 4, glow: 0.15,
 };
 const CONTROL_DARK_EXTRA: Partial<GlassParams> = { brightness: 0.95, rimWhite: 0.5, tintAmount: 0.25, shadowOpacity: 0.18 };
 
@@ -193,15 +207,19 @@ export function isPresetName(name: string): name is PresetName {
 }
 
 /**
- * Final params: defaults ← preset (for the theme) ← explicit options.
+ * Final params: defaults ← preset (for the theme) ← raw `params` ← public settings ← tint.
  * With no preset, the `panel` preset is used.
  */
 export function resolveParams(options: AttachOptions, theme: Theme = options.theme ?? 'light'): GlassParams {
   const preset = PRESETS[options.preset ?? 'panel'][theme];
   const out: GlassParams = { ...DEFAULT_PARAMS, ...preset };
-  for (const key of Object.keys(DEFAULT_PARAMS) as (keyof GlassParams)[]) {
-    const v = options[key];
-    if (v !== undefined) (out as unknown as Record<string, unknown>)[key] = v;
+  const layers: Partial<GlassParams>[] = [options.params ?? {}, configToParams(options)];
+  if (options.tint !== undefined) layers.push({ tint: options.tint });
+  for (const layer of layers) {
+    for (const key of Object.keys(DEFAULT_PARAMS) as (keyof GlassParams)[]) {
+      const v = layer[key];
+      if (v !== undefined) (out as unknown as Record<string, unknown>)[key] = v;
+    }
   }
   return out;
 }

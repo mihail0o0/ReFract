@@ -47,20 +47,31 @@ The phased build plan lives in **`docs/PLAN.md`** — read it before starting wo
 <div rmx-refract="pill">...</div>
 
 <!-- fine-tuning -->
-<div rmx-refract rmx-refract-depth="strong" rmx-refract-tint="#ff4a1c" rmx-refract-theme="dark">...</div>
+<div rmx-refract rmx-refract-bend="0.6" rmx-refract-blur="8" rmx-refract-tint="#ff4a1c" rmx-refract-theme="dark">...</div>
 ```
+
+Value rules (so they are easy to write): sizes are **whole px** (`8`), strengths are **0–1** (`0.4`, also `40%` or `subtle`/`medium`/`strong`/`none`), the light angle is **whole degrees** (`-45`) or a side (`top-left`). Out-of-range values are clamped, unreadable ones warn in the console and are ignored.
+**Transparency (frost) is not a setting** — it comes from the preset (`clear` vs the rest) and the theme, so glass always reads as glass.
 
 | Attribute | Values | Default |
 |---|---|---|
-| `rmx-refract` | empty or preset: `panel`, `pill`, `button`, `dock`, `card` | `panel` |
-| `rmx-refract-depth` | `subtle` / `medium` / `strong` / number | `medium` |
-| `rmx-refract-blur` | number (px) | from preset |
+| `rmx-refract` | empty or preset: `panel`, `pill`, `card`, `clear`, `control`, `dock`, `button` | `panel` |
+| `rmx-refract-blur` | whole px, 0–40 | 6 (clear: 2) |
+| `rmx-refract-bend` | 0–1, how strongly the edge bends the backdrop (0.5 = Apple) | 0.5 |
+| `rmx-refract-edge` | whole px, 0–80, how far in the bending reaches | 20 |
+| `rmx-refract-rim` | 0–1, edge highlight | 0.3 (dark/control higher) |
+| `rmx-refract-gloss` | 0–1, soft shine inside the edge | 0 (button 0.45) |
+| `rmx-refract-dispersion` | 0–1, rainbow fringe | 0.05 |
+| `rmx-refract-shadow` | 0–1, drop shadow | 0.3 (dark 0.5, clear 0) |
+| `rmx-refract-light` | degrees or side (`top-left`) | 0 (top) |
 | `rmx-refract-tint` | any CSS colour | none |
 | `rmx-refract-theme` | `auto` / `light` / `dark` | `auto` |
 | `rmx-refract-interactive` | flag: cursor highlight + press squish | off (on for `button`) |
 | `rmx-refract-tier` | `auto` / `full` / `lite` | `auto` |
 
-Shape, size, padding, radius come from the element's own styles (set in Webflow Designer) — the library reads them, never forces them.
+The public settings live in core as `GlassConfig` / `CONFIG_SPEC` (`packages/core/src/config.ts`) and map onto the internal, bench-tuned `GlassParams`; the attribute parser is `packages/attributes/src/parse.ts`.
+
+Shape, size, padding, radius come from the element's own styles (set in Webflow Designer) — the library reads them, never forces them. Continuous (squircle) corners are drawn by Remenex's squircle helper, not by ReFract; ReFract only needs to be told (`cornerSmoothing`) so the bend follows that outline.
 
 ## Customization levels (each overrides the previous)
 1. Built-in defaults

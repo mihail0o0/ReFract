@@ -1,0 +1,9 @@
+{
+  "name": "@remenex/refract",
+  "version": "0.0.0",
+  "description": "ReFract for Webflow and plain HTML: rmx-refract-* attributes on top of @remenex/refract-core",
+  "type": "module",
+  "sideEffects": false,
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@remenex/refract-core": "workspace:*" }
+}

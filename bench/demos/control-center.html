@@ -50,7 +50,7 @@
   const presetFor = { panel: 'control', button: 'button', bubble: 'button' };
   for (const el of document.querySelectorAll('[data-look]')) {
     const tint = el.dataset.tint;
-    attach(el, { preset: presetFor[el.dataset.look], ...(tint ? { tint, tintAmount: 0.55 } : {}) });
+    attach(el, { preset: presetFor[el.dataset.look], ...(tint ? { tint, params: { tintAmount: 0.55 } } : {}) });
   }
   await new Promise(r => setTimeout(r, 400));
   window.__refractReady = true;

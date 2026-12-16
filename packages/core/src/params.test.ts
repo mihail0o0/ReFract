@@ -35,3 +35,21 @@ describe('presets', () => {
     expect(PARAM_SCHEMA.some((s) => s.key === 'gloss')).toBe(true);
   });
 });
+
+import { frostScale } from './attach.ts';
+describe('frostScale', () => {
+  it('is 1 near the 200px calibration size and lower for small glass', () => {
+    expect(frostScale(320, 200)).toBeCloseTo(1, 1);
+    expect(frostScale(240, 64)).toBeCloseTo(0.886, 3);
+    expect(frostScale(5, 5)).toBe(0.75);
+    expect(frostScale(2000, 2000)).toBe(1.05);
+  });
+});
+
+import { bezelScale } from './attach.ts';
+describe('bezelScale', () => {
+  it('narrows the bend zone on small glass, ~1 at 200px', () => {
+    expect(bezelScale(320, 200)).toBeCloseTo(1, 1);
+    expect(bezelScale(240, 64)).toBeCloseTo(0.79, 3);
+  });
+});

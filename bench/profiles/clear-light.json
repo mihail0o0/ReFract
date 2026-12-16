@@ -16,5 +16,6 @@
   "tintAmount": 0.03,
   "shadowOpacity": 0,
   "shadowBlur": 32,
-  "shadowY": 4
+  "shadowY": 4,
+  "smoothing": 0.6
 }

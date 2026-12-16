@@ -1,4 +1,4 @@
-import { buildLensMaps, type Shape } from './lens.ts';
+import { buildLensMaps, smoothCorner, type Shape } from './lens.ts';
 import { resolveParams, type AttachOptions, type GlassParams, type Theme, type Tier } from './params.ts';
 
 export interface RefractInstance {
@@ -10,6 +10,8 @@ export interface RefractInstance {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const STYLE_PROPS = [
+  'border-radius',
+  'corner-shape',
   'backdrop-filter',
   '-webkit-backdrop-filter',
   'background-color',
@@ -71,7 +73,7 @@ function buildFilter(
 ): SVGFilterElement {
   const w = shape.width;
   const h = shape.height;
-  const key = [w, h, dpr, shape.radius, p.bezel, p.refraction, p.profile, p.rimAngle, p.rimSharpness, p.rimWidth, p.rimDirection, p.gloss > 0].join('|');
+  const key = [w, h, dpr, shape.radius, p.bezel, p.refraction, p.profile, p.rimAngle, p.rimSharpness, p.rimWidth, p.rimDirection, p.gloss > 0, shape.exponent ?? 2].join('|');
   let maps = mapCache.get(key);
   if (!maps) {
     const m = buildLensMaps(shape, p, dpr);
@@ -150,7 +152,28 @@ function buildFilter(
   return filter;
 }
 
-function surfaceStyles(p: GlassParams, theme: Theme, tier: Tier): Record<string, string> {
+/**
+ * Apple frosts small glass less than large glass (measured: a 64pt-tall
+ * capsule matches ~0.62 of the frost a 200pt panel needs). tintAmount is
+ * calibrated for a ~200px short side; scale it gently with the element's size.
+ */
+export function frostScale(width: number, height: number): number {
+  const m = Math.min(width, height);
+  if (!(m > 0)) return 1;
+  return Math.min(1.05, Math.max(0.75, 0.886 + 0.1 * Math.log(m / 64)));
+}
+
+/**
+ * Apple's bend zone narrows on small glass (measured: 19.5pt on a 200pt-tall
+ * panel, ~15.5pt on a 64pt capsule). `bezel` is calibrated for ~200px.
+ */
+export function bezelScale(width: number, height: number): number {
+  const m = Math.min(width, height);
+  if (!(m > 0)) return 1;
+  return Math.min(1.1, Math.max(0.6, 0.79 + 0.1845 * Math.log(m / 64)));
+}
+
+function surfaceStyles(p: GlassParams, theme: Theme, tier: Tier, width: number, height: number): Record<string, string> {
   const dark = theme === 'dark';
   const shadows: string[] = [];
   if (p.shadowOpacity > 0) {
@@ -177,7 +200,8 @@ function surfaceStyles(p: GlassParams, theme: Theme, tier: Tier): Record<string,
     shadows.push(`inset ${(-Math.sin(rad) * off).toFixed(2)}px ${(Math.cos(rad) * off).toFixed(2)}px ${(off * 1.6).toFixed(1)}px -${(off * 0.6).toFixed(1)}px rgba(255,255,255,${g.toFixed(3)})`);
   }
   const tint = p.tint ?? (dark ? 'rgb(30,30,30)' : 'rgb(255,255,255)');
-  const amount = p.tintAmount;
+  // Only the default frost adapts to size; a chosen tint colour stays as set.
+  const amount = p.tint ? p.tintAmount : Math.min(1, p.tintAmount * frostScale(width, height));
   return {
     'background-color': `color-mix(in srgb, ${tint} ${(amount * 100).toFixed(1)}%, transparent)`,
     'box-shadow': shadows.join(', ') || 'none',
@@ -199,24 +223,51 @@ export function attach(element: HTMLElement, options: AttachOptions = {}): Refra
   let frame = 0;
   let pending: Promise<void> = Promise.resolve();
   let resolvePending: (() => void) | null = null;
+  // Continuous corners: the designer's radius, remembered before we restyle it.
+  let designRadius: number | null = null;
+  const cornerShapeOk = !!doc.defaultView?.CSS?.supports?.('corner-shape', 'superellipse(2)');
+  const restoreCorners = (): void => {
+    if (designRadius === null) return;
+    for (const prop of ['border-radius', 'corner-shape']) {
+      const v = saved.get(prop);
+      if (v) element.style.setProperty(prop, v);
+      else element.style.removeProperty(prop);
+    }
+    designRadius = null;
+  };
+  const cornerShape = (p: GlassParams, width: number, height: number): Shape => {
+    const r = designRadius ?? readRadius(element, width, height);
+    if (p.smoothing > 0 && cornerShapeOk && width > 0 && height > 0) {
+      const c = smoothCorner(r, p.smoothing, width, height);
+      if (c.exponent > 2.001) {
+        designRadius = r;
+        element.style.setProperty('border-radius', `${c.radius.toFixed(2)}px`);
+        element.style.setProperty('corner-shape', `superellipse(${Math.log2(c.exponent).toFixed(4)})`);
+        return { width, height, radius: c.radius, exponent: c.exponent };
+      }
+    }
+    restoreCorners();
+    return { width, height, radius: readRadius(element, width, height) };
+  };
 
   const render = (): void => {
     frame = 0;
     const tier: Tier = opts.tier ?? 'full';
     const theme: Theme = opts.theme ?? 'light';
-    const p = resolveParams(opts, theme);
+    const p0 = resolveParams(opts, theme);
     const rect = element.getBoundingClientRect();
     // getBoundingClientRect includes transforms; offsetWidth is layout size.
     const width = element.offsetWidth || rect.width;
     const height = element.offsetHeight || rect.height;
+    const p: GlassParams = { ...p0, bezel: p0.bezel * bezelScale(width, height) };
 
-    for (const [k, v] of Object.entries(surfaceStyles(p, theme, tier))) {
+    for (const [k, v] of Object.entries(surfaceStyles(p, theme, tier, width, height))) {
       element.style.setProperty(k, v);
     }
 
+    const shape = cornerShape(p, width, height);
     const css = `blur(${p.blur}px) saturate(${p.saturation}) brightness(${p.brightness})`;
     if (tier === 'full' && width > 0 && height > 0) {
-      const shape: Shape = { width, height, radius: readRadius(element, width, height) };
       const dpr = Math.min(3, Math.max(1, doc.defaultView?.devicePixelRatio ?? 1));
       const next = buildFilter(doc, id, shape, p, dpr);
       if (filterEl) filterEl.replaceWith(next);

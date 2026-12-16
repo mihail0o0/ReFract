@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildLensMaps, refractionCurve, roundedRectSdf, surfaceHeight } from './lens.ts';
+import { buildLensMaps, refractionCurve, roundedRectSdf, smoothCorner, surfaceHeight } from './lens.ts';
 
 const shape = { width: 200, height: 100, radius: 20 };
 
@@ -78,5 +78,34 @@ describe('gloss map', () => {
     const a = buildLensMaps(shape, { ...base, bezel: 999, gloss: 1 });
     const b = buildLensMaps(shape, { ...base, bezel: 40, gloss: 1 });
     expect(a.displacement).toEqual(b.displacement);
+  });
+});
+
+describe('continuous corners', () => {
+  it('leaves plain corners alone at 0 smoothing', () => {
+    expect(smoothCorner(32, 0, 320, 200)).toEqual({ radius: 32, exponent: 2 });
+  });
+
+  it('stretches the curve but keeps the 45° point of the plain corner', () => {
+    const c = smoothCorner(32, 0.6, 320, 200);
+    expect(c.radius).toBeCloseTo(51.2, 5);
+    expect(c.exponent).toBeGreaterThan(2);
+    // 45° point on both curves: distance from the element corner along the diagonal.
+    const shape = { width: 320, height: 200, radius: c.radius, exponent: c.exponent };
+    const circle = { width: 320, height: 200, radius: 32 };
+    const t = (Math.SQRT2 - 1) * 32 / Math.SQRT2; // inset of a circle-r corner at 45°, per axis
+    expect(Math.abs(roundedRectSdf(t, t, shape).d)).toBeLessThan(0.05);
+    expect(Math.abs(roundedRectSdf(t, t, circle).d)).toBeLessThan(0.05);
+  });
+
+  it('falls back to a circle when the shape has no room (capsule)', () => {
+    expect(smoothCorner(32, 0.6, 240, 64).exponent).toBe(2);
+  });
+
+  it('gives unit normals on a superellipse corner', () => {
+    const { nx, ny } = roundedRectSdf(5, 9, { width: 320, height: 200, radius: 51.2, exponent: 3.4 });
+    expect(Math.hypot(nx, ny)).toBeCloseTo(1, 6);
+    expect(nx).toBeLessThan(0);
+    expect(ny).toBeLessThan(0);
   });
 });

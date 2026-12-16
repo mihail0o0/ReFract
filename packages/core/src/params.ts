@@ -45,6 +45,12 @@ export interface GlassParams {
    * Apple uses it on Control Center buttons. 0 = off.
    */
   gloss: number;
+  /**
+   * Corner smoothing (0–1), like Figma's: iOS-style continuous corners that
+   * start curving earlier along each side. Apple ≈ 0.6. Needs CSS
+   * `corner-shape` (Chromium); elsewhere corners stay plain. 0 = off.
+   */
+  smoothing: number;
   /** Drop shadow opacity (0–1). */
   shadowOpacity: number;
   /** Drop shadow softness (CSS blur radius, px). */
@@ -78,6 +84,7 @@ export const DEFAULT_PARAMS: Readonly<GlassParams> = {
   tint: null,
   tintAmount: 0.12,
   gloss: 0,
+  smoothing: 0,
   // Measured on Apple's regular glass: ~6–7% darker just below, gone by ~35pt.
   shadowOpacity: 0.12,
   shadowBlur: 32,
@@ -110,6 +117,7 @@ export const PARAM_SCHEMA: readonly ParamSpec[] = [
   { key: 'rimDirection', label: 'Rim direction', min: 0, max: 1, step: 0.01, group: 'surface' },
   { key: 'glow', label: 'Inner glow', min: 0, max: 1, step: 0.01, group: 'surface' },
   { key: 'gloss', label: 'Gloss', min: 0, max: 1.5, step: 0.01, group: 'surface' },
+  { key: 'smoothing', label: 'Corner smoothing', min: 0, max: 1, step: 0.01, group: 'surface' },
   { key: 'tintAmount', label: 'Tint amount', min: 0, max: 1, step: 0.01, group: 'surface' },
   { key: 'shadowOpacity', label: 'Shadow opacity', min: 0, max: 0.4, step: 0.005, group: 'surface' },
   { key: 'shadowBlur', label: 'Shadow softness', min: 0, max: 80, step: 0.5, group: 'surface' },
@@ -124,12 +132,14 @@ export interface Preset {
 
 // Regular glass, tuned on the bench against Apple's `.glassEffect(.regular)`.
 const REGULAR_LIGHT: Partial<GlassParams> = {
-  bezel: 19.5, refraction: 38, profile: 2.4, chromatic: 0.05, blur: 6, saturation: 1.8, brightness: 0.95,
-  rim: 1.4, rimAngle: 0, rimSharpness: 1, rimWidth: 1.5, rimWhite: 0.8, rimDirection: 0,
-  glow: 0, tintAmount: 0.7, shadowOpacity: 0.12, shadowBlur: 32, shadowY: 4,
+  bezel: 19.5, refraction: 38, profile: 2.4, chromatic: 0.05, blur: 6, saturation: 1.8, brightness: 1.05,
+  rim: 0.45, rimAngle: 0, rimSharpness: 1.5, rimWidth: 1.5, rimWhite: 0.8, rimDirection: 0,
+  glow: 0, tintAmount: 0.7, smoothing: 0.6, shadowOpacity: 0.12, shadowBlur: 32, shadowY: 4,
 };
+// Dark keeps a stronger rim: Apple's dark rim is clearly visible, never clipped.
 const REGULAR_DARK: Partial<GlassParams> = {
-  ...REGULAR_LIGHT, saturation: 0.9, brightness: 1, rimWhite: 0.2, tintAmount: 0.5, shadowOpacity: 0.2,
+  ...REGULAR_LIGHT, saturation: 0.9, brightness: 1, rim: 1.4, rimSharpness: 1, rimWhite: 0.2,
+  tintAmount: 0.5, shadowOpacity: 0.2,
 };
 const REGULAR: Preset = { light: REGULAR_LIGHT, dark: REGULAR_DARK };
 
@@ -137,14 +147,14 @@ const REGULAR: Preset = { light: REGULAR_LIGHT, dark: REGULAR_DARK };
 const CLEAR_LIGHT: Partial<GlassParams> = {
   bezel: 16, refraction: 4, profile: 5.8, chromatic: 0.05, blur: 2, saturation: 1.1, brightness: 1.05,
   rim: 0.5, rimAngle: 0, rimSharpness: 1, rimWidth: 1, rimWhite: 0.6, rimDirection: 0,
-  glow: 0, tintAmount: 0.03, shadowOpacity: 0,
+  glow: 0, tintAmount: 0.03, smoothing: 0.6, shadowOpacity: 0,
 };
 
 // Control Center look: clear, whole-shape lens, light from top-left, glossy bead edge.
 const CONTROL_BASE: Partial<GlassParams> = {
   blur: 1.5, saturation: 1.3, brightness: 1.08, tintAmount: 0.08, chromatic: 0.15,
   rim: 1.4, rimWidth: 1.5, rimWhite: 0.85, rimDirection: 0.75, rimAngle: -40, rimSharpness: 1.2,
-  shadowOpacity: 0.1, shadowBlur: 24, shadowY: 4, glow: 0.15,
+  shadowOpacity: 0.1, shadowBlur: 24, shadowY: 4, glow: 0.15, smoothing: 0.6,
 };
 const CONTROL_DARK_EXTRA: Partial<GlassParams> = { brightness: 0.95, rimWhite: 0.5, tintAmount: 0.25, shadowOpacity: 0.18 };
 

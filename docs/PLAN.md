@@ -99,6 +99,8 @@ one, so every improvement is the library, not a bench-only prototype.
 
 - [~] first-pass renderer exists (lens maps, SVG filter, rim, glow, basic lite) — tuning starts once references land
 - [x] gloss param (soft light-side highlight band inside the bezel) and presets in core as data: `panel`/`pill`/`card` (regular glass, tuned), `clear`, `control`, `dock`, `button` (Control Center look); light + dark variants. Demo: `bench/demos/control-center.html`
+- [x] Apple-measured optics: smooth `(1−t)^p` edge bend (38pt peak, 19.5pt zone, narrower on small glass), continuous corners (`smoothing`, CSS `corner-shape`), soft unclipped rim, size-adaptive frost. Bench mean 90.6.
+- [ ] dark + clear variants still need a tuning pass (dark rim/interior colour, clear frost)
 - [ ] `core`: `attach(el, opts) → { update, destroy }`, fully typed options,
       SSR-safe (no `window`/`document` at import)
 - [ ] Displacement map generator: per element from size + computed

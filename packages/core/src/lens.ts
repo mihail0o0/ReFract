@@ -7,7 +7,35 @@
 export interface Shape {
   width: number;
   height: number;
+  /** Corner box size: where the corner curve starts along each side. */
   radius: number;
+  /**
+   * Corner curve exponent: 2 = circular arc (plain border-radius), higher =
+   * superellipse ("continuous" iOS-style corner, CSS `corner-shape: superellipse()`).
+   */
+  exponent?: number;
+}
+
+/**
+ * Corner smoothing like Figma / iOS continuous corners. `radius` is the
+ * designer's radius; smoothing (0–1, iOS ≈ 0.6) stretches the curve to start
+ * (1 + smoothing) × radius along each side, while the 45° point stays where a
+ * plain circular corner of `radius` would put it. Returns the corner box and
+ * superellipse exponent to draw that with, capped to fit the element.
+ */
+export function smoothCorner(
+  radius: number,
+  smoothing: number,
+  width: number,
+  height: number,
+): { radius: number; exponent: number } {
+  const r = Math.min(radius, width / 2, height / 2);
+  const box = Math.min(r * (1 + Math.max(smoothing, 0)), width / 2, height / 2);
+  if (r <= 0 || box <= r * 1.001) return { radius: r, exponent: 2 };
+  // 45° inset of a superellipse with box R, exponent n: (1 − 2^(−1/n))·R·√2.
+  // Set equal to the circle's (√2 − 1)·r and solve for n.
+  const k = 1 - (Math.SQRT2 - 1) / (Math.SQRT2 * (box / r));
+  return { radius: box, exponent: -1 / Math.log2(k) };
 }
 
 export interface LensOptions {
@@ -44,9 +72,20 @@ export function roundedRectSdf(
   const sy = Math.sign(y) || 1;
 
   if (qx > 0 && qy > 0) {
-    // Corner region: distance to the arc.
-    const len = Math.hypot(qx, qy);
-    return { d: len - r, nx: (qx / len) * sx, ny: (qy / len) * sy };
+    const n = shape.exponent ?? 2;
+    if (Math.abs(n - 2) < 1e-6) {
+      // Circular arc: exact distance.
+      const len = Math.hypot(qx, qy);
+      return { d: len - r, nx: (qx / len) * sx, ny: (qy / len) * sy };
+    }
+    // Superellipse corner: first-order distance (implicit value / gradient length).
+    const a = Math.pow(qx / r, n);
+    const b = Math.pow(qy / r, n);
+    const m = Math.pow(a + b, 1 / n); // 1 on the curve
+    const gx = Math.pow(qx / r, n - 1) / Math.pow(m, n - 1);
+    const gy = Math.pow(qy / r, n - 1) / Math.pow(m, n - 1);
+    const gl = Math.hypot(gx, gy) || 1;
+    return { d: ((m - 1) * r) / gl, nx: (gx / gl) * sx, ny: (gy / gl) * sy };
   }
   // Straight edge region: nearest side wins.
   if (qx > qy) return { d: qx - r, nx: sx, ny: 0 };

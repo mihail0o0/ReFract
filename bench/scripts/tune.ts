@@ -1,7 +1,8 @@
 /**
  * Automatic tuning: coordinate descent over the numeric glass params for one
  * profile, maximising the mean bench score across that profile's scenes.
- * Usage: pnpm --filter @remenex/refract-bench tune <profile> [rounds]
+ * Usage: pnpm --filter @remenex/refract-bench tune <profile> [rounds] [key,key,...]
+ * The optional key list limits tuning to those params (e.g. keep measured optics fixed).
  * Writes the best params to profiles/<profile>.json.
  */
 import { join } from 'node:path';
@@ -16,10 +17,14 @@ import { compare, type Rgba } from '../server/metrics';
 import type { Scene } from '../src/scene';
 
 type Numeric = Omit<GlassParams, 'tint'>;
-const [profile = 'regular-light', roundsArg = '3'] = process.argv.slice(2);
+const [profile = 'regular-light', roundsArg = '3', keysArg] = process.argv.slice(2);
+const only = keysArg ? new Set(keysArg.split(',')) : null;
 const rounds = Number(roundsArg);
 const { device, scenes: all } = loadScenes();
-const scenes = all.filter((s) => profileKey(s) === profile && hasReference(s.id) && !s.glass.tint);
+const onlyScenes = process.env.TUNE_SCENES ? new Set(process.env.TUNE_SCENES.split(',')) : null;
+const scenes = all.filter(
+  (s) => profileKey(s) === profile && hasReference(s.id) && !s.glass.tint && (!onlyScenes || onlyScenes.has(s.id)),
+);
 if (!scenes.length) throw new Error(`No scenes with references for profile ${profile}`);
 
 const server = await createServer({ root: ROOT, configFile: join(ROOT, 'vite.config.ts'), server: { port: 0 }, logLevel: 'error' });
@@ -51,7 +56,7 @@ let best: Numeric = { ...defaults, ...(loadProfile(profile) as Partial<Numeric>)
 let bestScore = await evaluate(best);
 console.log(`start ${bestScore.toFixed(2)} on ${scenes.map((s) => s.id).join(', ')}`);
 
-const specs = PARAM_SCHEMA.filter((s) => s.key !== 'tint');
+const specs = PARAM_SCHEMA.filter((s) => s.key !== 'tint' && (!only || only.has(s.key)));
 for (let round = 0; round < rounds; round++) {
   const frac = 0.2 / (round + 1); // step as a fraction of the slider range
   for (const spec of specs) {
@@ -75,7 +80,7 @@ for (let round = 0; round < rounds; round++) {
     }
   }
   console.log(`round ${round + 1}: ${bestScore.toFixed(2)}`);
-  saveProfile(profile, best);
+  if (!process.env.TUNE_DRY) saveProfile(profile, best);
 }
 
 await closeBrowser();

@@ -52,3 +52,31 @@ describe('buildLensMaps scale', () => {
     expect(m.height).toBe(300);
   });
 });
+
+describe('gloss map', () => {
+  const shape = { width: 80, height: 80, radius: 40 };
+  const base = { bezel: 40, refraction: 10, profile: 2, rimAngle: 0, rimSharpness: 1, rimWidth: 1, rimDirection: 0 };
+  const alpha = (m: Uint8ClampedArray | null, x: number, y: number): number => m![(y * 80 + x) * 4 + 3]!;
+
+  it('is not built when gloss is off', () => {
+    expect(buildLensMaps(shape, base).gloss).toBeNull();
+    expect(buildLensMaps(shape, { ...base, gloss: 0 }).gloss).toBeNull();
+  });
+
+  it('is brighter on the light-facing side than opposite, and dark in the centre', () => {
+    const { gloss } = buildLensMaps(shape, { ...base, gloss: 1 });
+    // Light from the top: band ~30% into the bezel from each edge.
+    const top = alpha(gloss, 40, 12);
+    const bottom = alpha(gloss, 40, 67);
+    expect(top).toBeGreaterThan(150);
+    expect(bottom).toBeGreaterThan(20);
+    expect(bottom).toBeLessThan(top);
+    expect(alpha(gloss, 40, 40)).toBeLessThan(10);
+  });
+
+  it('clamps a huge bezel to half the shape', () => {
+    const a = buildLensMaps(shape, { ...base, bezel: 999, gloss: 1 });
+    const b = buildLensMaps(shape, { ...base, bezel: 40, gloss: 1 });
+    expect(a.displacement).toEqual(b.displacement);
+  });
+});

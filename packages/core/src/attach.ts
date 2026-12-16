@@ -18,7 +18,7 @@ const STYLE_PROPS = [
 
 let uid = 0;
 let defs: SVGDefsElement | null = null;
-const mapCache = new Map<string, { disp: string; spec: string; max: number }>();
+const mapCache = new Map<string, { disp: string; spec: string; gloss: string | null; max: number }>();
 
 function getDefs(doc: Document): SVGDefsElement {
   if (defs && defs.isConnected) return defs;
@@ -71,13 +71,14 @@ function buildFilter(
 ): SVGFilterElement {
   const w = shape.width;
   const h = shape.height;
-  const key = [w, h, dpr, shape.radius, p.bezel, p.refraction, p.profile, p.rimAngle, p.rimSharpness, p.rimWidth, p.rimDirection].join('|');
+  const key = [w, h, dpr, shape.radius, p.bezel, p.refraction, p.profile, p.rimAngle, p.rimSharpness, p.rimWidth, p.rimDirection, p.gloss > 0].join('|');
   let maps = mapCache.get(key);
   if (!maps) {
     const m = buildLensMaps(shape, p, dpr);
     maps = {
       disp: toDataUrl(doc, m.width, m.height, m.displacement),
       spec: toDataUrl(doc, m.width, m.height, m.specular),
+      gloss: m.gloss ? toDataUrl(doc, m.width, m.height, m.gloss) : null,
       max: m.maxDisplacement,
     };
     if (mapCache.size > 64) mapCache.clear();
@@ -140,7 +141,12 @@ function buildFilter(
   add('feComponentTransfer', { in: 'vivid', result: 'rimcol' }, rgb({ type: 'linear', slope: 1 - p.rimWhite, intercept: p.rimWhite }));
   // Light adds: the rim brightens what is under it rather than painting over it.
   add('feComposite', { in: 'rimcol', in2: 'spec', operator: 'in', result: 'rimmask' });
-  add('feComposite', { in: 'lit', in2: 'rimmask', operator: 'arithmetic', k2: 1, k3: p.rim });
+  add('feComposite', { in: 'lit', in2: 'rimmask', operator: 'arithmetic', k2: 1, k3: p.rim, result: 'rimmed' });
+  // Gloss: soft white band inside the bezel, added on top like the rim.
+  if (maps.gloss && p.gloss > 0) {
+    add('feImage', { href: maps.gloss, x: 0, y: 0, width: w, height: h, preserveAspectRatio: 'none', result: 'glossmap' });
+    add('feComposite', { in: 'rimmed', in2: 'glossmap', operator: 'arithmetic', k2: 1, k3: p.gloss });
+  }
   return filter;
 }
 
@@ -162,6 +168,13 @@ function surfaceStyles(p: GlassParams, theme: Theme, tier: Tier): Record<string,
     const oy = -Math.cos(rad);
     shadows.push(`inset ${(-ox * 1.5).toFixed(2)}px ${(-oy * 1.5).toFixed(2)}px 0.5px rgba(255,255,255,${(0.7 * r).toFixed(3)})`);
     shadows.push(`inset ${(ox * 1).toFixed(2)}px ${(oy * 1).toFixed(2)}px 0.5px rgba(255,255,255,${(0.3 * r).toFixed(3)})`);
+  }
+  if (tier === 'lite' && p.gloss > 0) {
+    // Lite gloss: a soft light-side inner highlight.
+    const rad = (p.rimAngle * Math.PI) / 180;
+    const off = Math.max(p.bezel, 6) * 0.35;
+    const g = (dark ? 0.2 : 0.35) * Math.min(p.gloss, 1.5);
+    shadows.push(`inset ${(-Math.sin(rad) * off).toFixed(2)}px ${(Math.cos(rad) * off).toFixed(2)}px ${(off * 1.6).toFixed(1)}px -${(off * 0.6).toFixed(1)}px rgba(255,255,255,${g.toFixed(3)})`);
   }
   const tint = p.tint ?? (dark ? 'rgb(30,30,30)' : 'rgb(255,255,255)');
   const amount = p.tintAmount;
@@ -189,9 +202,9 @@ export function attach(element: HTMLElement, options: AttachOptions = {}): Refra
 
   const render = (): void => {
     frame = 0;
-    const p = resolveParams(opts);
     const tier: Tier = opts.tier ?? 'full';
     const theme: Theme = opts.theme ?? 'light';
+    const p = resolveParams(opts, theme);
     const rect = element.getBoundingClientRect();
     // getBoundingClientRect includes transforms; offsetWidth is layout size.
     const width = element.offsetWidth || rect.width;

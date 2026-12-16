@@ -39,6 +39,12 @@ export interface GlassParams {
   tint: string | null;
   /** Opacity of the tint wash (0–1). */
   tintAmount: number;
+  /**
+   * Gloss: a soft highlight band inside the curved edge, bright on the side
+   * facing the light (rimAngle) and weaker opposite it, like a glass bead.
+   * Apple uses it on Control Center buttons. 0 = off.
+   */
+  gloss: number;
   /** Drop shadow opacity (0–1). */
   shadowOpacity: number;
   /** Drop shadow softness (CSS blur radius, px). */
@@ -48,6 +54,8 @@ export interface GlassParams {
 }
 
 export interface AttachOptions extends Partial<GlassParams> {
+  /** Named look to start from; explicit params override it. Default `panel`. */
+  preset?: PresetName;
   tier?: Tier;
   theme?: Theme;
 }
@@ -69,6 +77,7 @@ export const DEFAULT_PARAMS: Readonly<GlassParams> = {
   glow: 0,
   tint: null,
   tintAmount: 0.12,
+  gloss: 0,
   // Measured on Apple's regular glass: ~6–7% darker just below, gone by ~35pt.
   shadowOpacity: 0.12,
   shadowBlur: 32,
@@ -100,14 +109,78 @@ export const PARAM_SCHEMA: readonly ParamSpec[] = [
   { key: 'rimWhite', label: 'Rim whiteness', min: 0, max: 1, step: 0.01, group: 'surface' },
   { key: 'rimDirection', label: 'Rim direction', min: 0, max: 1, step: 0.01, group: 'surface' },
   { key: 'glow', label: 'Inner glow', min: 0, max: 1, step: 0.01, group: 'surface' },
+  { key: 'gloss', label: 'Gloss', min: 0, max: 1.5, step: 0.01, group: 'surface' },
   { key: 'tintAmount', label: 'Tint amount', min: 0, max: 1, step: 0.01, group: 'surface' },
   { key: 'shadowOpacity', label: 'Shadow opacity', min: 0, max: 0.4, step: 0.005, group: 'surface' },
   { key: 'shadowBlur', label: 'Shadow softness', min: 0, max: 80, step: 0.5, group: 'surface' },
   { key: 'shadowY', label: 'Shadow offset', min: -10, max: 20, step: 0.25, group: 'surface' },
 ];
 
-export function resolveParams(options: AttachOptions): GlassParams {
-  const out: GlassParams = { ...DEFAULT_PARAMS };
+/** A named look: params for light and dark themes. Plain data, framework-agnostic. */
+export interface Preset {
+  light: Partial<GlassParams>;
+  dark: Partial<GlassParams>;
+}
+
+// Regular glass, tuned on the bench against Apple's `.glassEffect(.regular)`.
+const REGULAR_LIGHT: Partial<GlassParams> = {
+  bezel: 18, refraction: 16, profile: 2, chromatic: 0.05, blur: 6, saturation: 1.8, brightness: 0.95,
+  rim: 1.4, rimAngle: 0, rimSharpness: 1, rimWidth: 1.5, rimWhite: 0.8, rimDirection: 0,
+  glow: 0, tintAmount: 0.7, shadowOpacity: 0.12, shadowBlur: 32, shadowY: 4,
+};
+const REGULAR_DARK: Partial<GlassParams> = {
+  ...REGULAR_LIGHT, saturation: 0.9, brightness: 1, rimWhite: 0.2, tintAmount: 0.5, shadowOpacity: 0.2,
+};
+const REGULAR: Preset = { light: REGULAR_LIGHT, dark: REGULAR_DARK };
+
+// Clear glass (`.glassEffect(.clear)`): nearly no frosting, no shadow.
+const CLEAR_LIGHT: Partial<GlassParams> = {
+  bezel: 16, refraction: 4, profile: 5.8, chromatic: 0.05, blur: 2, saturation: 1.1, brightness: 1.05,
+  rim: 0.5, rimAngle: 0, rimSharpness: 1, rimWidth: 1, rimWhite: 0.6, rimDirection: 0,
+  glow: 0, tintAmount: 0.03, shadowOpacity: 0,
+};
+
+// Control Center look: clear, whole-shape lens, light from top-left, glossy bead edge.
+const CONTROL_BASE: Partial<GlassParams> = {
+  blur: 1.5, saturation: 1.3, brightness: 1.08, tintAmount: 0.08, chromatic: 0.15,
+  rim: 1.4, rimWidth: 1.5, rimWhite: 0.85, rimDirection: 0.75, rimAngle: -40, rimSharpness: 1.2,
+  shadowOpacity: 0.1, shadowBlur: 24, shadowY: 4, glow: 0.15,
+};
+const CONTROL_DARK_EXTRA: Partial<GlassParams> = { brightness: 0.95, rimWhite: 0.5, tintAmount: 0.25, shadowOpacity: 0.18 };
+
+function themed(light: Partial<GlassParams>, darkExtra: Partial<GlassParams>): Preset {
+  return { light, dark: { ...light, ...darkExtra } };
+}
+
+export const PRESETS = {
+  /** Default: regular glass for panels, navs, modals. */
+  panel: REGULAR,
+  /** Same glass as panel; the capsule shape comes from the element's own radius. */
+  pill: REGULAR,
+  card: REGULAR,
+  /** Clear glass over rich imagery. */
+  clear: { light: CLEAR_LIGHT, dark: { ...CLEAR_LIGHT, brightness: 0.9, rimWhite: 0.3, tintAmount: 0.1 } },
+  /** Control Center module: large clear tile with a deep lens edge. */
+  control: themed({ ...CONTROL_BASE, bezel: 28, refraction: 22, profile: 2.5, gloss: 0.35 }, CONTROL_DARK_EXTRA),
+  /** Dock / toolbar: control glass, slimmer edge. */
+  dock: themed({ ...CONTROL_BASE, bezel: 22, refraction: 16, profile: 2.5, gloss: 0.3 }, CONTROL_DARK_EXTRA),
+  /** Round glossy button: the whole shape is lens (bezel is clamped to half the size). */
+  button: themed({ ...CONTROL_BASE, bezel: 999, refraction: 22, profile: 2, gloss: 0.45 }, CONTROL_DARK_EXTRA),
+} satisfies Record<string, Preset>;
+
+export type PresetName = keyof typeof PRESETS;
+
+export function isPresetName(name: string): name is PresetName {
+  return Object.prototype.hasOwnProperty.call(PRESETS, name);
+}
+
+/**
+ * Final params: defaults ← preset (for the theme) ← explicit options.
+ * With no preset, the `panel` preset is used.
+ */
+export function resolveParams(options: AttachOptions, theme: Theme = options.theme ?? 'light'): GlassParams {
+  const preset = PRESETS[options.preset ?? 'panel'][theme];
+  const out: GlassParams = { ...DEFAULT_PARAMS, ...preset };
   for (const key of Object.keys(DEFAULT_PARAMS) as (keyof GlassParams)[]) {
     const v = options[key];
     if (v !== undefined) (out as unknown as Record<string, unknown>)[key] = v;

@@ -98,6 +98,7 @@ Built *in* the bench: the bench renders through `@remenex/refract-core` from day
 one, so every improvement is the library, not a bench-only prototype.
 
 - [~] first-pass renderer exists (lens maps, SVG filter, rim, glow, basic lite) — tuning starts once references land
+- [x] gloss param (soft light-side highlight band inside the bezel) and presets in core as data: `panel`/`pill`/`card` (regular glass, tuned), `clear`, `control`, `dock`, `button` (Control Center look); light + dark variants. Demo: `bench/demos/control-center.html`
 - [ ] `core`: `attach(el, opts) → { update, destroy }`, fully typed options,
       SSR-safe (no `window`/`document` at import)
 - [ ] Displacement map generator: per element from size + computed

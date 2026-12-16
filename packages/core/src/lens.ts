@@ -20,6 +20,8 @@ export interface LensOptions {
   rimWidth: number;
   /** 0 = uniform rim, 1 = fully light-directional. */
   rimDirection: number;
+  /** Gloss band strength; 0 = no gloss map is built. */
+  gloss?: number;
 }
 
 /**
@@ -95,12 +97,24 @@ export interface LensMaps {
   displacement: Uint8ClampedArray;
   /** RGBA. White with alpha = specular (rim) intensity. */
   specular: Uint8ClampedArray;
+  /**
+   * RGBA, white with alpha = gloss intensity: a soft highlight band inside the
+   * bezel, strongest on the side facing the light and weaker opposite it
+   * (light passing through a glass bead). Null when gloss is off.
+   */
+  gloss: Uint8ClampedArray | null;
   /** Largest absolute displacement encoded, in CSS px. feDisplacementMap scale = 2 × this. */
   maxDisplacement: number;
 }
 
+/** Gloss band centre and width, as fractions of the bezel depth. */
+const GLOSS_POS = 0.3;
+const GLOSS_WIDTH = 0.25;
+/** Gloss strength on the side facing away from the light. */
+const GLOSS_BACK = 0.55;
+
 /**
- * Build displacement + specular maps.
+ * Build displacement + specular (+ optional gloss) maps.
  * Positive refraction samples *inward* (the curved edge magnifies what is under
  * the glass, like Apple's), which also never reads outside the element.
  * `scale` = map pixels per CSS px (use devicePixelRatio for a crisp rim).
@@ -110,8 +124,10 @@ export function buildLensMaps(shape: Shape, opts: LensOptions, scale = 1): LensM
   const h = Math.max(1, Math.round(shape.height * scale));
   const displacement = new Uint8ClampedArray(w * h * 4);
   const specular = new Uint8ClampedArray(w * h * 4);
+  const gloss = (opts.gloss ?? 0) > 0 ? new Uint8ClampedArray(w * h * 4) : null;
   const maxD = Math.max(Math.abs(opts.refraction), 1e-3);
-  const bezel = Math.max(opts.bezel, 1e-3);
+  // A bezel wider than half the shape just means the whole surface is lens.
+  const bezel = Math.max(Math.min(opts.bezel, Math.min(shape.width, shape.height) / 2), 1e-3);
   const rimW = Math.max(opts.rimWidth, 0.25);
   const la = (opts.rimAngle * Math.PI) / 180;
   // Light direction (screen space, y down): 0° = from top.
@@ -151,7 +167,21 @@ export function buildLensMaps(shape: Shape, opts: LensOptions, scale = 1): LensM
       specular[i + 1] = 255;
       specular[i + 2] = 255;
       specular[i + 3] = spec * 255;
+      if (gloss) {
+        let g = 0;
+        if (cover > 0 && depth < bezel) {
+          const t = Math.max(depth, 0) / bezel;
+          const facing = nx * lx + ny * ly;
+          const band = Math.exp(-(((t - GLOSS_POS) / GLOSS_WIDTH) ** 2));
+          const dir = Math.max(facing, 0) ** 2 + GLOSS_BACK * Math.max(-facing, 0) ** 2;
+          g = Math.min(1, band * dir) * cover;
+        }
+        gloss[i] = 255;
+        gloss[i + 1] = 255;
+        gloss[i + 2] = 255;
+        gloss[i + 3] = g * 255;
+      }
     }
   }
-  return { width: w, height: h, displacement, specular, maxDisplacement: maxD };
+  return { width: w, height: h, displacement, specular, gloss, maxDisplacement: maxD };
 }

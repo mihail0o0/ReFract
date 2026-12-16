@@ -33,7 +33,7 @@ export interface GlassParams {
   rimWhite: number;
   /** 0 = rim equally bright all round (Apple default), 1 = only where it faces the light. */
   rimDirection: number;
-  /** Soft inner glow along the edge (0–1). */
+  /** Optional soft white inner glow along the edge (0–1). Apple has none; off by default. */
   glow: number;
   /** Colour wash over the glass (any CSS colour), or null. */
   tint: string | null;
@@ -66,7 +66,7 @@ export const DEFAULT_PARAMS: Readonly<GlassParams> = {
   rimWidth: 1,
   rimWhite: 0.6,
   rimDirection: 0,
-  glow: 0.25,
+  glow: 0,
   tint: null,
   tintAmount: 0.12,
   // Measured on Apple's regular glass: ~6–7% darker just below, gone by ~35pt.

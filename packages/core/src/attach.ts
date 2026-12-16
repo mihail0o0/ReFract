@@ -109,6 +109,9 @@ function buildFilter(
   // The frost (blur) is done by CSS before this filter: Chromium's CSS blur
   // samples past the element edge, the SVG one would smear the edge row inward.
   add('feImage', { href: maps.disp, x: 0, y: 0, width: w, height: h, preserveAspectRatio: 'none', result: 'map' });
+  // The blurred backdrop can be partly transparent near the edges; recombining
+  // split channels would turn that into a dark band. Make it opaque first.
+  add('feComponentTransfer', { in: 'SourceGraphic', result: 'src' }, [['feFuncA', { type: 'linear', slope: 0, intercept: 1 }]]);
 
   const scale = 2 * maps.max * Math.sign(p.refraction || 1);
   if (p.chromatic > 0) {
@@ -119,13 +122,13 @@ function buildFilter(
       ['b', 1 - spread, '0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0'],
     ];
     for (const [c, mult, matrix] of channels) {
-      add('feDisplacementMap', { in: 'SourceGraphic', in2: 'map', scale: scale * mult, xChannelSelector: 'R', yChannelSelector: 'G', result: `d${c}` });
+      add('feDisplacementMap', { in: 'src', in2: 'map', scale: scale * mult, xChannelSelector: 'R', yChannelSelector: 'G', result: `d${c}` });
       add('feColorMatrix', { in: `d${c}`, type: 'matrix', values: matrix, result: c });
     }
     add('feComposite', { in: 'r', in2: 'g', operator: 'arithmetic', k2: 1, k3: 1, result: 'rg' });
     add('feComposite', { in: 'rg', in2: 'b', operator: 'arithmetic', k2: 1, k3: 1, result: 'refr' });
   } else {
-    add('feDisplacementMap', { in: 'SourceGraphic', in2: 'map', scale, xChannelSelector: 'R', yChannelSelector: 'G', result: 'refr' });
+    add('feDisplacementMap', { in: 'src', in2: 'map', scale, xChannelSelector: 'R', yChannelSelector: 'G', result: 'refr' });
   }
 
   add('feColorMatrix', { in: 'refr', type: 'saturate', values: p.saturation, result: 'sat' });
@@ -161,7 +164,7 @@ function surfaceStyles(p: GlassParams, theme: Theme, tier: Tier): Record<string,
     shadows.push(`inset ${(ox * 1).toFixed(2)}px ${(oy * 1).toFixed(2)}px 0.5px rgba(255,255,255,${(0.3 * r).toFixed(3)})`);
   }
   const tint = p.tint ?? (dark ? 'rgb(30,30,30)' : 'rgb(255,255,255)');
-  const amount = p.tint ? p.tintAmount : p.tintAmount * (dark ? 1.2 : 0.6);
+  const amount = p.tintAmount;
   return {
     'background-color': `color-mix(in srgb, ${tint} ${(amount * 100).toFixed(1)}%, transparent)`,
     'box-shadow': shadows.join(', ') || 'none',

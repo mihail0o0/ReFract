@@ -45,7 +45,7 @@ p{margin:0 0 12px;max-width:68ch}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .live{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:24px;margin-top:18px}
 @media(max-width:860px){.live{grid-template-columns:minmax(0,1fr)}}
-#stage{position:relative;height:520px;border-radius:16px;overflow:hidden;background-size:cover;background-position:center}
+#stage{position:relative;height:520px;clip-path:inset(0 round 16px);background-size:cover;background-position:center}
 #glass{position:absolute;left:60px;top:150px;width:320px;height:200px;border-radius:32px;cursor:grab;touch-action:none;display:grid;place-items:center;font:600 17px system-ui,sans-serif;color:#0009}
 #glass.pill{width:240px;height:64px;border-radius:32px}
 #glass.round{width:120px;height:120px;border-radius:60px}
@@ -124,6 +124,7 @@ select{font:inherit;font-size:16px;width:100%;min-height:44px;padding:0 10px;bor
   <div class="sbs" id="sbs"></div>
 </main>
 <script src="core.js"></script>
+<script src="squircle.js"></script>
 <script>
 {
 /*DATA*/
@@ -190,7 +191,7 @@ const base = () => {
   return { preset: k.replace(/-dark$/, ''), theme: k.endsWith('dark') ? 'dark' : 'light' };
 };
 const defaults = () => RC.paramsToConfig(RC.resolveParams(base()));
-const look = () => ({ ...base(), ...cfg, tier });
+const look = () => ({ ...base(), ...cfg, tier, ...corners() });
 const fmt = (s, v) => s.kind === 'deg' ? `${v}°` : s.kind === 'px' ? `${v}px` : v.toFixed(2);
 function buildKnobs() {
   const d = defaults();
@@ -205,6 +206,7 @@ function buildKnobs() {
     cfg[s.key] = v;
     $(`o-${s.key}`).textContent = fmt(s, v);
     inst?.update(look());
+    shapeGlass();
     snippet();
   }));
   snippet();
@@ -220,7 +222,22 @@ function snippet() {
   }
   $('snippet').textContent = `<div ${attrs.join('\n     ')}>…</div>`;
 }
-const inst = RC ? RC.attach(glass, look()) : null;
+// Continuous corners the Remenex way (monoco, preview only). The clip hides the
+// glass's own shadow, so a twin layer behind it draws the shadow.
+const SQ = window.PreviewSquircle;
+const SMOOTH = 0.6;
+const radiusFor = () => ({ panel: 32, pill: 32, round: 60 })[$('shape').value];
+const shadowTwin = SQ ? SQ.shadowLayer(glass, 32, 'none') : null;
+function shapeGlass() {
+  if (!SQ) return;
+  SQ.applySquircle(glass, radiusFor(), SMOOTH);
+  SQ.syncShadowLayer(glass, shadowTwin, radiusFor());
+  const p = RC.resolveParams(look());
+  shadowTwin.style.boxShadow = p.shadowOpacity > 0 ? `0 ${p.shadowY}px ${p.shadowBlur}px rgba(0,0,0,${p.shadowOpacity})` : 'none';
+}
+const corners = () => (SQ ? { cornerSmoothing: SMOOTH, cornerRadius: radiusFor() } : {});
+const inst = RC ? RC.attach(glass, { ...look(), ...corners() }) : null;
+shapeGlass();
 if (RC) buildKnobs();
 $('reset').addEventListener('click', () => { buildKnobs(); inst?.update({ ...look(), ...defaults() }); });
 const setBg = () => { $('stage').style.backgroundImage = `url(img/bg-${$('bg').value}.webp)`; };
@@ -229,6 +246,8 @@ $('bg').addEventListener('change', setBg);
 $('shape').addEventListener('change', () => {
   glass.classList.toggle('pill', $('shape').value === 'pill');
   glass.classList.toggle('round', $('shape').value === 'round');
+  shapeGlass();
+  inst?.update(look());
 });
 $('look').addEventListener('change', () => {
   glass.classList.toggle('dark', $('look').value.endsWith('dark'));
@@ -236,6 +255,7 @@ $('look').addEventListener('change', () => {
   const reset = Object.fromEntries(RC.CONFIG_SPEC.map((s) => [s.key, undefined]));
   buildKnobs();
   inst?.update({ ...reset, ...look() });
+  shapeGlass();
 });
 let drag = null;
 glass.addEventListener('pointerdown', (e) => {
@@ -247,6 +267,7 @@ glass.addEventListener('pointermove', (e) => {
   const st = $('stage');
   glass.style.left = `${Math.max(0, Math.min(st.clientWidth - glass.offsetWidth, e.clientX - drag.x))}px`;
   glass.style.top = `${Math.max(0, Math.min(st.clientHeight - glass.offsetHeight, e.clientY - drag.y))}px`;
+  if (SQ) SQ.syncShadowLayer(glass, shadowTwin, radiusFor());
 });
 glass.addEventListener('pointerup', () => { drag = null; });
 }

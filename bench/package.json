@@ -13,12 +13,13 @@
     "@remenex/refract-core": "workspace:*"
   },
   "devDependencies": {
+    "@monokai/monoco": "^0.3.2",
     "@types/node": "^22.10.0",
     "@types/pngjs": "^6.0.5",
+    "esbuild": "^0.25.0",
     "playwright": "1.63.0",
     "pngjs": "^7.0.0",
     "tsx": "^4.19.0",
-    "vite": "^6.0.0",
-    "esbuild": "^0.25.0"
+    "vite": "^6.0.0"
   }
 }

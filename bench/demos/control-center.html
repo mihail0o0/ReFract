@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><title>ReFract — Control Center demo</title>
 <style>
   body{margin:0;background:#111;display:grid;place-items:center;min-height:100vh;font-family:-apple-system,system-ui,sans-serif}
-  .phone{position:relative;width:402px;height:874px;overflow:hidden;border-radius:56px;
+  .phone{position:relative;width:402px;height:874px;clip-path:inset(0 round 56px);
     background:linear-gradient(180deg,#0b5fb0 0%,#1673c9 45%,#3b8fd6 100%)}
   /* "wallpaper" content for the glass to bend */
   .clock{position:absolute;top:150px;width:100%;text-align:center;color:#cfe6ff;font-weight:700;font-size:150px;letter-spacing:-6px;opacity:.75}
@@ -46,11 +46,22 @@
 </div>
 <script type="module">
   import { attach } from '@remenex/refract-core';
+  import { applySquircle, shadowLayer } from '/src/squircle.ts';
   // Built-in presets: `control` for tiles, `button` for round glossy buttons.
   const presetFor = { panel: 'control', button: 'button', bubble: 'button' };
   for (const el of document.querySelectorAll('[data-look]')) {
     const tint = el.dataset.tint;
-    attach(el, { preset: presetFor[el.dataset.look], ...(tint ? { tint, params: { tintAmount: 0.55 } } : {}) });
+    // Tiles get continuous corners the Remenex way (preview only, not the library).
+    const tile = el.classList.contains('panel');
+    if (tile) {
+      applySquircle(el, 40, 0.6);
+      shadowLayer(el, 40, '0 4px 24px rgba(0,0,0,0.1)');
+    }
+    attach(el, {
+      preset: presetFor[el.dataset.look],
+      ...(tile ? { cornerSmoothing: 0.6, cornerRadius: 40 } : {}),
+      ...(tint ? { tint, params: { tintAmount: 0.55 } } : {}),
+    });
   }
   await new Promise(r => setTimeout(r, 400));
   window.__refractReady = true;

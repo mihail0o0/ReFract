@@ -110,6 +110,7 @@ Hard rules:
 
 ## Webflow notes
 - Install = one `<script>` (and CSS if separate) in Site Settings → Custom Code.
+- Squircle corners (remenex-squircle / monoco) clip with `clip-path`. Chromium then drops that clip for the glass's backdrop if an ancestor uses `overflow: hidden` + `border-radius` — use `clip-path: inset(0 round Xpx)` on such ancestors instead. The clip also hides the element's own box-shadow (put the shadow on a wrapper/sibling).
 - Custom code does not run in the Designer canvas; effect visible only in Preview / published site. Document this.
 - Webflow components (nav, cards, buttons, dock, …) come in a later phase as a cloneable project / Webflow Library built on top of the attributes.
 

@@ -2,8 +2,8 @@
  * Renders one scene with our glass at its exact geometry. Loaded on its own by
  * the headless scorer, and inside an iframe by the bench UI (live params via postMessage).
  */
-import { attach, type AttachOptions, type GlassParams } from '@remenex/refract-core';
-import { applySquircle } from './squircle';
+import { attach, resolveParams, type AttachOptions, type GlassParams } from '@remenex/refract-core';
+import { applySquircle, shadowLayer } from './squircle';
 import { radiusOf, type SceneFile } from './scene';
 import sceneFile from '../scenes/scenes.json';
 
@@ -42,13 +42,27 @@ Object.assign(glass.style, {
   height: `${g.height}px`,
   borderRadius: `${radiusOf(g)}px`,
 });
-// Apple's reference shapes use continuous corners (capsules are unaffected).
+// Apple's reference shapes use continuous corners (iOS ≈ Figma smoothing 0.6),
+// drawn the Remenex way (monoco). Capsules keep plain round ends.
 const SMOOTHING = 0.6;
-applySquircle(glass, radiusOf(g), SMOOTHING, g.width, g.height);
+const squircle = g.radius !== 'capsule';
+let shadowEl: HTMLElement | null = null;
+if (squircle) {
+  applySquircle(glass, radiusOf(g), SMOOTHING);
+  shadowEl = shadowLayer(glass, radiusOf(g), 'none');
+}
+
+function syncShadow(): void {
+  if (!shadowEl) return;
+  // The clip-path hides the glass's own shadow, so the twin layer draws it.
+  const p = resolveParams({ params, theme: scene.appearance });
+  shadowEl.style.boxShadow = p.shadowOpacity > 0 ? `0 ${p.shadowY}px ${p.shadowBlur}px rgba(0,0,0,${p.shadowOpacity})` : 'none';
+}
 
 function options(): AttachOptions {
+  syncShadow();
   // Bench profiles are raw internal params (the tuner works on those).
-  return { params, cornerSmoothing: SMOOTHING, cornerRadius: radiusOf(g), ...(g.tint ? { tint: g.tint } : {}), theme: scene.appearance, tier };
+  return { params, ...(squircle ? { cornerSmoothing: SMOOTHING, cornerRadius: radiusOf(g) } : {}), ...(g.tint ? { tint: g.tint } : {}), theme: scene.appearance, tier };
 }
 
 const loaded = new Promise<void>((r) => {

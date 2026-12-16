@@ -98,6 +98,16 @@ const bundle = await build({
   write: false,
 });
 writeFileSync(join(OUT, 'core.js'), bundle.outputFiles[0]!.text);
+// Preview-only helper: Remenex-style squircle corners (monoco). Kept out of core.js.
+const sq = await build({
+  entryPoints: [join(ROOT, 'src/preview-squircle.ts')],
+  bundle: true,
+  format: 'iife',
+  globalName: 'PreviewSquircle',
+  minify: true,
+  write: false,
+});
+writeFileSync(join(OUT, 'squircle.js'), sq.outputFiles[0]!.text);
 
 const profiles = Object.fromEntries(
   ['regular-light', 'regular-dark', 'clear-light'].map((k) => [k, loadProfile(k)]),

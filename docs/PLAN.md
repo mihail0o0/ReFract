@@ -103,7 +103,8 @@ one, so every improvement is the library, not a bench-only prototype.
 - [x] dark (ambient colour wash, 81 → 88) and clear (Apple bend, 80 → 95) tuned. Bench mean 92.6.
 - [x] public config: `GlassConfig` in core (blur, bend, edge, rim, gloss, dispersion, shadow, light) + attribute parser in `packages/attributes`; preview has a live configurator
 - [ ] attributes package: DOM scanner + MutationObserver + CDN build (`Refract` global)
-- [ ] preview/bench corners via Remenex squircle helper (currently a CSS `corner-shape` stand-in in `bench/src/squircle.ts`)
+- [x] preview/bench corners via the Remenex squircle approach (monoco, `bench/src/squircle.ts`, preview-only bundle `squircle.js`); library only told via `cornerSmoothing`/`cornerRadius`
+- [ ] attributes: optionally read `remenex-radius`/`remenex-smoothing` so squircle elements need no extra ReFract attributes
 - [ ] `core`: `attach(el, opts) → { update, destroy }`, fully typed options,
       SSR-safe (no `window`/`document` at import)
 - [ ] Displacement map generator: per element from size + computed

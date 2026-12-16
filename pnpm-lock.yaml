@@ -24,6 +24,9 @@ importers:
         specifier: workspace:*
         version: link:../packages/core
     devDependencies:
+      '@monokai/monoco':
+        specifier: ^0.3.2
+        version: 0.3.2
       '@types/node':
         specifier: ^22.10.0
         version: 22.20.8
@@ -370,6 +373,9 @@ packages:
 
   '@jridgewell/sourcemap-codec@1.6.0':
     resolution: {integrity: sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw==}
+
+  '@monokai/monoco@0.3.2':
+    resolution: {integrity: sha512-a2zhPkwrH8RcKBxbwx+3XJkkAvaOAOu4VZFzDMzpMGZV3i9XfHHRdaGL6sOhsOIsJl/zufzcCA+2JwPK2fPSNA==}
 
   '@rollup/rollup-android-arm-eabi@4.71.1':
     resolution: {integrity: sha512-fjrqCsxCK3mDnavo+hryrEbNpQFq2OzxPdYRPbJMnZ6462VKyv2Y+z8fWh/CZq+ET/vFmluDCRn8qkxt3ZpPUQ==}
@@ -955,6 +961,8 @@ snapshots:
     optional: true
 
   '@jridgewell/sourcemap-codec@1.6.0': {}
+
+  '@monokai/monoco@0.3.2': {}
 
   '@rollup/rollup-android-arm-eabi@4.71.1':
     optional: true

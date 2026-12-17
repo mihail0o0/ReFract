@@ -141,7 +141,9 @@ no open feedback items, and a plain HTML page with one `<script>` works.
 - [ ] Cursor highlight (with the interactive work)
 - [ ] Verified in Safari / iOS / Firefox (owner's devices or BrowserStack;
       Claude's sandbox only has Chromium, so these checks need the owner)
-- [ ] Accessibility: `prefers-reduced-transparency`, `prefers-reduced-motion`
+- [x] Accessibility: `prefers-reduced-transparency` (opaque frost), `prefers-contrast: more`
+      (frost + outline), followed live; `accessibility` option forces them for testing.
+      `prefers-reduced-motion` is read; it applies once the interactive effects exist
 - [x] Bench and preview get a "full vs fallback" toggle (every Apple comparison)
 
 **Done when:** fallback reads clearly as liquid glass on iPhone Safari and Firefox,

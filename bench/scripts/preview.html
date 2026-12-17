@@ -42,6 +42,10 @@ p{margin:0 0 12px;max-width:68ch}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:10px}
 .seg button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border:0;background:none;color:var(--ink);cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg.sm{margin-top:0}.seg.sm button{font-size:13px;min-height:32px;padding:0 12px}
+.ctrls{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.vrow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0}
+.vrow .soft{font-size:13px}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .live{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:24px;margin-top:18px}
 @media(max-width:860px){.live{grid-template-columns:minmax(0,1fr)}}
@@ -72,16 +76,22 @@ select{font:inherit;font-size:16px;width:100%;min-height:44px;padding:0 10px;bor
       <h1>How close is our glass to Apple's?</h1>
       <p>Left of the slider is Apple's real liquid glass, captured in the iOS 26 Simulator. Right of it is ReFract, rendered in Chromium over the exact same background and shape.</p>
       <div class="big" id="mean"></div>
-      <p class="soft">Average similarity across all tests (100 = identical). <span id="built"></span></p>
+      <p class="soft">Average similarity across all tests (100 = identical). <span id="lmean"></span> <span id="built"></span></p>
     </div>
-    <div class="cmp" id="hero"></div>
+    <div class="swipebox" id="hero"></div>
   </section>
 
   <h2>Every test</h2>
-  <p class="soft">Drag across any image to swipe between Apple and ours, or switch to side by side.</p>
-  <div class="seg" role="group" aria-label="Comparison mode">
-    <button id="m-swipe" aria-pressed="true">Swipe</button>
-    <button id="m-side" aria-pressed="false">Side by side</button>
+  <p class="soft">Drag across any image to swipe between Apple and ours, or switch to side by side. <strong>Full</strong> is the real-refraction version (Chrome, Edge, Arc). <strong>Lite</strong> is the fallback that Safari, every iPhone and Firefox get. Switch them all here, or one test at a time above its image.</p>
+  <div class="ctrls">
+    <div class="seg" role="group" aria-label="Comparison mode">
+      <button id="m-swipe" aria-pressed="true">Swipe</button>
+      <button id="m-side" aria-pressed="false">Side by side</button>
+    </div>
+    <div class="seg" role="group" aria-label="Our version, all tests">
+      <button id="v-full" aria-pressed="true">Full</button>
+      <button id="v-lite" aria-pressed="false">Lite fallback</button>
+    </div>
   </div>
   <div class="grid" id="grid"></div>
 
@@ -136,13 +146,25 @@ let mode = 'swipe';
 
 $('mean').innerHTML = `${DATA.mean.toFixed(1)}<small> / 100</small>`;
 $('built').textContent = `Built ${DATA.built} UTC.`;
+$('lmean').textContent = `Lite fallback: ${DATA.liteMean.toFixed(1)}.`;
+const byId = Object.fromEntries(DATA.rows.map((r) => [r.id, r]));
+// Which of our versions each comparison shows ('full' | 'lite'), per test id.
+const ver = {};
+let heroVer = 'full';
+const oursSrc = (id, v) => `img/${id}-${v === 'lite' ? 'lite' : 'ours'}.webp`;
+const oursName = (v) => (v === 'lite' ? 'ReFract lite' : 'ReFract');
+const stats = (r, v) => (v === 'lite' ? r.lite : r);
+const vtoggle = (v, key) => `<div class="vrow"><span class="soft">Our version</span>
+  <div class="seg sm" role="group" aria-label="Our version" data-key="${key}">
+    <button data-v="full" aria-pressed="${v === 'full'}">Full</button><button data-v="lite" aria-pressed="${v === 'lite'}">Lite</button>
+  </div></div>`;
 
-const swipe = (id) => `<img src="img/${id}-ours.webp" alt="ReFract">
+const swipe = (id, v = 'full') => `<img src="${oursSrc(id, v)}" alt="${oursName(v)}">
   <img class="a" src="img/${id}-apple.webp" alt="Apple" style="clip-path:inset(0 50% 0 0)">
-  <div class="h" style="left:50%"></div><span class="tag tl">Apple</span><span class="tag tr">ReFract</span>
+  <div class="h" style="left:50%"></div><span class="tag tl">Apple</span><span class="tag tr">${oursName(v)}</span>
   <input type="range" min="0" max="100" value="50" aria-label="Swipe between Apple and ReFract">`;
-const side = (id) => `<div class="pair"><figure><img src="img/${id}-apple.webp" alt="Apple"><figcaption>Apple</figcaption></figure>
-  <figure><img src="img/${id}-ours.webp" alt="ReFract"><figcaption>ReFract</figcaption></figure></div>`;
+const side = (id, v = 'full') => `<div class="pair"><figure><img src="img/${id}-apple.webp" alt="Apple"><figcaption>Apple</figcaption></figure>
+  <figure><img src="${oursSrc(id, v)}" alt="${oursName(v)}"><figcaption>${oursName(v)}</figcaption></figure></div>`;
 
 function wire(root) {
   const input = root.querySelector('input');
@@ -153,22 +175,57 @@ function wire(root) {
   });
 }
 
+function card(r) {
+  const v = ver[r.id] || 'full';
+  const st = stats(r, v);
+  return `<div class="row"><h3>${esc(r.title)}</h3><span class="score">${st.score.toFixed(1)}${v === 'lite' ? '<small class="soft"> lite</small>' : ''}</span></div>
+    <div class="bar"><i style="width:${st.score.toFixed(1)}%"></i></div>
+    ${vtoggle(v, r.id)}
+    <div class="${mode === 'swipe' ? 'cmp' : ''}">${mode === 'swipe' ? swipe(r.id, v) : side(r.id, v)}</div>
+    <p class="soft" style="margin-top:8px">${esc(r.meta)} · edge ${st.edge.toFixed(2)} · interior ${st.interior.toFixed(2)} SSIM</p>`;
+}
+function renderCard(id) {
+  const el = document.querySelector(`#grid [data-id="${CSS.escape(id)}"]`);
+  el.innerHTML = card(byId[id]);
+  el.querySelectorAll('.cmp').forEach(wire);
+}
 function render() {
-  $('grid').innerHTML = DATA.rows.map((r) => `<article class="card">
-    <div class="row"><h3>${esc(r.title)}</h3><span class="score">${r.score.toFixed(1)}</span></div>
-    <div class="bar"><i style="width:${r.score.toFixed(1)}%"></i></div>
-    <div class="${mode === 'swipe' ? 'cmp' : ''}">${mode === 'swipe' ? swipe(r.id) : side(r.id)}</div>
-    <p class="soft" style="margin-top:8px">${esc(r.meta)} · edge ${r.edge.toFixed(2)} · interior ${r.interior.toFixed(2)} SSIM</p>
-  </article>`).join('');
+  $('grid').innerHTML = DATA.rows.map((r) => `<article class="card" data-id="${esc(r.id)}">${card(r)}</article>`).join('');
   document.querySelectorAll('#grid .cmp').forEach(wire);
+  syncGlobal();
+}
+function syncGlobal() {
+  const all = DATA.rows.every((r) => ver[r.id] === 'lite') ? 'lite' : DATA.rows.every((r) => (ver[r.id] || 'full') === 'full') ? 'full' : '';
+  $('v-full').setAttribute('aria-pressed', String(all === 'full'));
+  $('v-lite').setAttribute('aria-pressed', String(all === 'lite'));
+}
+function renderHero() {
+  const first = DATA.rows[0];
+  $('hero').innerHTML = `${vtoggle(heroVer, '__hero')}<div class="cmp">${swipe(first.id, heroVer)}</div>`;
+  wire($('hero').querySelector('.cmp'));
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.seg.sm button');
+  if (!b) return;
+  const key = b.parentElement.dataset.key;
+  if (key === '__hero') { heroVer = b.dataset.v; renderHero(); return; }
+  ver[key] = b.dataset.v;
+  renderCard(key);
+  syncGlobal();
+});
+for (const [id, v] of [['v-full', 'full'], ['v-lite', 'lite']]) {
+  $(id).addEventListener('click', () => {
+    for (const r of DATA.rows) ver[r.id] = v;
+    heroVer = v;
+    renderHero();
+    render();
+  });
 }
 $('sbs').innerHTML = DATA.rows.map((r) => `<article class="card">
   <div class="row"><h3>${esc(r.title)}</h3><span class="score">${r.score.toFixed(1)}</span></div>
   ${side(r.id)}
 </article>`).join('');
-const first = DATA.rows[0];
-$('hero').innerHTML = swipe(first.id);
-wire($('hero'));
+renderHero();
 render();
 for (const [id, m] of [['m-swipe', 'swipe'], ['m-side', 'side']]) {
   $(id).addEventListener('click', () => {

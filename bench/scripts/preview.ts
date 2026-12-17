@@ -51,6 +51,7 @@ interface Row {
   score: number;
   edge: number;
   interior: number;
+  lite: { score: number; edge: number; interior: number };
 }
 const rows: Row[] = [];
 const MARGIN = 24;
@@ -65,6 +66,10 @@ for (const scene of scenes) {
   const [x, y, w, h] = [g.x - MARGIN, g.y - MARGIN, g.width + 2 * MARGIN, g.height + 2 * MARGIN].map((v) => Math.round(v * s)) as [number, number, number, number];
   await webp(encodePng(crop(ref, x, y, w, h)), `img/${scene.id}-apple.webp`);
   await webp(encodePng(crop(ours, x, y, w, h)), `img/${scene.id}-ours.webp`);
+  // Same scene in the lite fallback (what Safari / iPhone / Firefox get).
+  const lite = await renderOurs(origin, scene, params, 'lite');
+  const liteScore = compare(ref, lite, scene, device).score;
+  await webp(encodePng(crop(lite, x, y, w, h)), `img/${scene.id}-lite.webp`);
   rows.push({
     id: scene.id,
     title: scene.title,
@@ -72,8 +77,9 @@ for (const scene of scenes) {
     score: score.score,
     edge: score.regions.edge.ssim,
     interior: score.regions.interior.ssim,
+    lite: { score: liteScore.score, edge: liteScore.regions.edge.ssim, interior: liteScore.regions.interior.ssim },
   });
-  console.log(`${scene.id}: ${score.score.toFixed(1)}`);
+  console.log(`${scene.id}: ${score.score.toFixed(1)} (lite ${liteScore.score.toFixed(1)})`);
 }
 
 // Presets: the Control Center demo, built only from `control` and `button` presets.
@@ -119,6 +125,7 @@ const html = template
   .replace('/*DATA*/', `const DATA=${JSON.stringify({
     rows: rows.map((r) => ({ ...r, radius: radiusOf(sceneById.get(r.id)!.glass) })),
     mean,
+    liteMean: rows.reduce((a, r) => a + r.lite.score, 0) / rows.length,
     profiles,
     built: new Date().toISOString().slice(0, 16).replace('T', ' '),
   })};`);

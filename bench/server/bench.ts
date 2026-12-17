@@ -105,6 +105,7 @@ export async function renderOurs(
   origin: string,
   scene: Scene,
   params: Partial<GlassParams>,
+  tier: 'full' | 'lite' = 'full',
 ): Promise<Rgba> {
   const { device } = loadScenes();
   const browser = await getBrowser();
@@ -114,7 +115,7 @@ export async function renderOurs(
   });
   try {
     const p = Buffer.from(JSON.stringify(params)).toString('base64url');
-    await page.goto(`${origin}/stage.html?scene=${encodeURIComponent(scene.id)}&p=${p}`);
+    await page.goto(`${origin}/stage.html?scene=${encodeURIComponent(scene.id)}&p=${p}${tier === 'lite' ? '&tier=lite' : ''}`);
     await page.waitForFunction(() => (window as unknown as { __refractReady?: boolean }).__refractReady === true, null, {
       timeout: 15000,
     });

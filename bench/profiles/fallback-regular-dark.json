@@ -5,5 +5,6 @@
   "rim": 0.35,
   "rimWidth": 0.75,
   "glow": 0.35,
-  "tintAmount": 0.67
+  "tintAmount": 0.67,
+  "farFrost": 0.5
 }

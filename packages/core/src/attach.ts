@@ -220,6 +220,17 @@ function surfaceStyles(p: GlassParams, theme: Theme, tier: Tier, width: number, 
     shadows.push(`inset ${(-Math.sin(rad) * off).toFixed(2)}px ${(Math.cos(rad) * off).toFixed(2)}px ${(off * 1.6).toFixed(1)}px -${(off * 0.6).toFixed(1)}px rgba(255,255,255,${g.toFixed(3)})`);
   }
   const tint = p.tint ?? (dark ? 'rgb(30,30,30)' : 'rgb(255,255,255)');
+  if (tier === 'fallback' && p.farFrost > 0) {
+    // Fallback: thicker frost on the edge away from the light, in the glass's
+    // own colour, where the bend would cover what sits under that edge.
+    const rad = (p.rimAngle * Math.PI) / 180;
+    const b = Math.max(p.bezel, 6);
+    const k = b * 0.9;
+    shadows.push(
+      `inset ${(Math.sin(rad) * k).toFixed(2)}px ${(-Math.cos(rad) * k).toFixed(2)}px ${(b * 1.5).toFixed(1)}px ` +
+        `color-mix(in srgb, ${tint} ${(Math.min(1, p.farFrost) * 100).toFixed(1)}%, transparent)`,
+    );
+  }
   // Only the default frost adapts to size; a chosen tint colour stays as set.
   const amount = p.tint ? p.tintAmount : Math.min(1, p.tintAmount * frostScale(width, height));
   return {

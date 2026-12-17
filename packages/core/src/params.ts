@@ -48,6 +48,12 @@ export interface GlassParams {
    */
   gloss: number;
   /**
+   * Fallback tier only (0–1): extra frost along the edge facing away from the
+   * light. Stands in for the bend, which there pulls the glass's own content
+   * over whatever sits under that edge (e.g. a line of text). 0 = off.
+   */
+  farFrost: number;
+  /**
    * Ambient colour (0–1): mixes in a very wide blur of the backdrop so the
    * glass carries the average colour around it, as Apple's dark glass does.
    */
@@ -105,6 +111,7 @@ export const DEFAULT_PARAMS: Readonly<GlassParams> = {
   tint: null,
   tintAmount: 0.12,
   gloss: 0,
+  farFrost: 0,
   ambient: 0,
   // Measured on Apple's regular glass: ~6–7% darker just below, gone by ~35pt.
   shadowOpacity: 0.12,
@@ -138,6 +145,7 @@ export const PARAM_SCHEMA: readonly ParamSpec[] = [
   { key: 'rimDirection', label: 'Rim direction', min: 0, max: 1, step: 0.01, group: 'surface' },
   { key: 'glow', label: 'Inner glow', min: 0, max: 2.5, step: 0.01, group: 'surface' },
   { key: 'gloss', label: 'Gloss', min: 0, max: 1.5, step: 0.01, group: 'surface' },
+  { key: 'farFrost', label: 'Far-side frost (fallback)', min: 0, max: 1, step: 0.01, group: 'surface' },
   { key: 'ambient', label: 'Ambient colour', min: 0, max: 1, step: 0.01, group: 'optics' },
   { key: 'tintAmount', label: 'Tint amount', min: 0, max: 1, step: 0.01, group: 'surface' },
   { key: 'shadowOpacity', label: 'Shadow opacity', min: 0, max: 0.4, step: 0.005, group: 'surface' },
@@ -171,9 +179,10 @@ const REGULAR_DARK: Partial<GlassParams> = {
 // Fallback tier (CSS only, no bending), tuned on the bench separately: a
 // stronger white rim and a soft white band inside the edge stand in for the
 // bent edge zone; dark gets more colour through (84 vs 80 before tuning).
+// farFrost covers text under the edge away from the light (owner's report).
 const REGULAR_FALLBACK: Preset['fallback'] = {
-  light: { saturation: 1.5, brightness: 0.95, rim: 1.05, rimWidth: 0.75, glow: 1 },
-  dark: { blur: 8, saturation: 2.1, brightness: 0.7, rim: 0.35, rimWidth: 0.75, glow: 0.35, tintAmount: 0.67 },
+  light: { saturation: 1.5, brightness: 0.95, rim: 1.05, rimWidth: 0.75, glow: 1, farFrost: 0.5 },
+  dark: { blur: 8, saturation: 2.1, brightness: 0.7, rim: 0.35, rimWidth: 0.75, glow: 0.35, tintAmount: 0.67, farFrost: 0.5 },
 };
 const REGULAR: Preset = { light: REGULAR_LIGHT, dark: REGULAR_DARK, fallback: REGULAR_FALLBACK };
 
@@ -207,7 +216,7 @@ export const PRESETS = {
     light: CLEAR_LIGHT,
     dark: { ...CLEAR_LIGHT, brightness: 0.9, rimWhite: 0.3, tintAmount: 0.1 },
     // Fallback: a strong white edge band hides what crosses the edge, like the bend does.
-    fallback: { light: { rim: 1.1, glow: 2, gloss: 0.3 }, dark: { rim: 1.1, glow: 2, gloss: 0.3 } },
+    fallback: { light: { rim: 1.1, glow: 2, gloss: 0.3, farFrost: 0.5 }, dark: { rim: 1.1, glow: 2, gloss: 0.3, farFrost: 0.5 } },
   },
   /** Control Center module: large clear tile with a deep lens edge. */
   control: themed({ ...CONTROL_BASE, bezel: 28, refraction: 22, profile: 2.5, gloss: 0.35 }, CONTROL_DARK_EXTRA),

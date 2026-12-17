@@ -112,6 +112,8 @@ select{font:inherit;font-size:16px;width:100%;min-height:44px;padding:0 10px;bor
       <select id="shape"><option value="panel">Panel</option><option value="pill">Pill</option><option value="round">Round</option></select>
       <label for="look">Look</label>
       <select id="look"><option value="panel">panel (regular), light</option><option value="panel-dark">panel (regular), dark</option><option value="clear">clear</option><option value="control">control</option><option value="dock">dock</option><option value="button">button</option><option value="button-dark">button, dark</option></select>
+      <label for="tiersel">Version</label>
+      <select id="tiersel"><option value="full">Full (real refraction, Chrome/Edge/Arc)</option><option value="lite">Lite fallback (Safari, iPhone, Firefox)</option></select>
       <div id="knobs"></div>
       <button type="button" id="reset" class="reset">Reset to preset</button>
       <div class="note" id="tier"></div>
@@ -180,10 +182,13 @@ for (const [id, m] of [['m-swipe', 'swipe'], ['m-side', 'side']]) {
 // ---- live demo ----
 const glass = $('glass');
 const chromium = !!navigator.userAgentData?.brands?.some((b) => b.brand === 'Chromium') && CSS.supports('backdrop-filter', 'blur(1px)');
-const tier = chromium ? 'full' : 'lite';
+const urlTier = new URLSearchParams(location.search).get('refract');
+let tier = urlTier === 'lite' || !chromium ? 'lite' : 'full';
+$('tiersel').value = tier;
+if (!chromium) $('tiersel').disabled = true;
 $('tier').textContent = chromium
-  ? 'Your browser runs the full version (real refraction).'
-  : 'Your browser gets the lite fallback (no refraction yet; it is still being built). Open this page in Chrome, Edge or Arc to see the full version.';
+  ? 'Your browser can run both. Switch Version to Lite to see what Safari and iPhone visitors get.'
+  : 'Your browser gets the lite fallback. Open this page in Chrome, Edge or Arc to compare with the full version.';
 const RC = window.RefractCore;
 let cfg = {};
 const base = () => {
@@ -249,6 +254,7 @@ $('shape').addEventListener('change', () => {
   shapeGlass();
   inst?.update(look());
 });
+$('tiersel').addEventListener('change', () => { tier = $('tiersel').value; inst?.update(look()); });
 $('look').addEventListener('change', () => {
   glass.classList.toggle('dark', $('look').value.endsWith('dark'));
   // New preset: start from its own defaults (clear old slider values).

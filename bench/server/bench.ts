@@ -49,8 +49,13 @@ export function loadProfile(key: string): Partial<GlassParams> {
   return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Partial<GlassParams>) : {};
 }
 
+/** Params for the fallback tier: the full profile plus its fallback adjustments. */
+export function loadFallbackProfile(key: string): Partial<GlassParams> {
+  return { ...loadProfile(key), ...loadProfile(`fallback-${key}`) };
+}
+
 export function saveProfile(key: string, params: Partial<GlassParams>): void {
-  if (!/^[a-z]+-[a-z]+$/.test(key)) throw new Error('Bad profile key');
+  if (!/^(fallback-)?[a-z]+-[a-z]+$/.test(key)) throw new Error('Bad profile key');
   mkdirSync(paths.profiles, { recursive: true });
   writeFileSync(join(paths.profiles, `${key}.json`), JSON.stringify(params, null, 2) + '\n');
 }
@@ -105,7 +110,7 @@ export async function renderOurs(
   origin: string,
   scene: Scene,
   params: Partial<GlassParams>,
-  tier: 'full' | 'lite' = 'full',
+  tier: 'full' | 'fallback' = 'full',
 ): Promise<Rgba> {
   const { device } = loadScenes();
   const browser = await getBrowser();
@@ -115,7 +120,7 @@ export async function renderOurs(
   });
   try {
     const p = Buffer.from(JSON.stringify(params)).toString('base64url');
-    await page.goto(`${origin}/stage.html?scene=${encodeURIComponent(scene.id)}&p=${p}${tier === 'lite' ? '&tier=lite' : ''}`);
+    await page.goto(`${origin}/stage.html?scene=${encodeURIComponent(scene.id)}&p=${p}${tier === 'fallback' ? '&tier=fallback' : ''}`);
     await page.waitForFunction(() => (window as unknown as { __refractReady?: boolean }).__refractReady === true, null, {
       timeout: 15000,
     });

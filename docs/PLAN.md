@@ -97,7 +97,7 @@ and scores, marking writes feedback files, `bench:score` runs headless.
 Built *in* the bench: the bench renders through `@remenex/refract-core` from day
 one, so every improvement is the library, not a bench-only prototype.
 
-- [~] first-pass renderer exists (lens maps, SVG filter, rim, glow, basic lite) — tuning starts once references land
+- [~] first-pass renderer exists (lens maps, SVG filter, rim, glow, basic fallback) — tuning starts once references land
 - [x] gloss param (soft light-side highlight band inside the bezel) and presets in core as data: `panel`/`pill`/`card` (regular glass, tuned), `clear`, `control`, `dock`, `button` (Control Center look); light + dark variants. Demo: `bench/demos/control-center.html`
 - [x] Apple-measured optics: smooth `(1−t)^p` edge bend (38pt peak, 19.5pt zone, narrower on small glass), continuous corners (lens follows them via `cornerSmoothing`; drawing them is left to a squircle helper), soft unclipped rim, size-adaptive frost. Bench mean 90.6.
 - [x] dark (ambient colour wash, 81 → 88) and clear (Apple bend, 80 → 95) tuned. Bench mean 92.6.
@@ -117,30 +117,34 @@ one, so every improvement is the library, not a bench-only prototype.
 - [ ] Interactive: cursor highlight + press squish (respects reduced-motion)
 - [ ] Performance: ResizeObserver (debounced map regen, map cache by
       size+radius), IntersectionObserver activation, `maxFullTier` cap → extras
-      degrade to lite
+      degrade to fallback
 - [ ] `attributes` package: scanner, MutationObserver, attribute → options
       mapping, `data-` alias, presets, CSS-variable layer, `Refract.config()`
-- [ ] Tier detection + overrides (`rmx-refract-tier`, `?refract=lite`)
+- [ ] Tier detection + overrides (`rmx-refract-tier`, `?refract=fallback`)
 - Compatibility bar for this phase: current Chrome / Edge / Arc / Opera.
-  Everything else simply gets the (temporary, basic) lite path.
+  Everything else simply gets the (temporary, basic) fallback path.
 
 **Done when:** bench scores hit the agreed thresholds in Chromium, the owner has
 no open feedback items, and a plain HTML page with one `<script>` works.
 
 ---
 
-## Phase 3 — Library, tier `lite` (compatible fallback)
+## Phase 3 — Library, tier `fallback` (compatible fallback)
 
-- [ ] Blur + saturate (with `-webkit-`), layered inset shadows, gradient
-      pseudo-elements for rim/glow, cursor highlight — no SVG filters
-- [ ] Tuned on the same bench scenes (scored against the same Apple references,
-      expectation: lower edge score, close interior score)
+- [x] Blur + saturate (with `-webkit-`), layered inset shadows for rim, edge band
+      and gloss — no SVG filters, inline styles only (no pseudo-elements needed so far)
+- [x] Renamed tier `lite` → `fallback` (owner's call)
+- [x] Tuned on the same bench scenes: presets carry `fallback` adjustments
+      (`Preset.fallback`), bench keeps them in `profiles/fallback-*.json`,
+      `TUNE_TIER=fallback pnpm tune <profile>`. Mean 88.4 → 89.5; dark 80 → 84,
+      clear 82.6 → 83.6 (clear's gap is the bend itself, which CSS can't do)
+- [ ] Cursor highlight (with the interactive work)
 - [ ] Verified in Safari / iOS / Firefox (owner's devices or BrowserStack;
       Claude's sandbox only has Chromium, so these checks need the owner)
 - [ ] Accessibility: `prefers-reduced-transparency`, `prefers-reduced-motion`
-- [ ] Bench gets a "full vs lite" toggle
+- [x] Bench and preview get a "full vs fallback" toggle (every Apple comparison)
 
-**Done when:** lite reads clearly as liquid glass on iPhone Safari and Firefox,
+**Done when:** fallback reads clearly as liquid glass on iPhone Safari and Firefox,
 signed off by the owner.
 
 ---

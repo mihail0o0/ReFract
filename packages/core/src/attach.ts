@@ -189,21 +189,31 @@ function surfaceStyles(p: GlassParams, theme: Theme, tier: Tier, width: number, 
   if (p.shadowOpacity > 0) {
     shadows.push(`0 ${p.shadowY}px ${p.shadowBlur}px rgba(0,0,0,${p.shadowOpacity.toFixed(3)})`);
   }
-  if (p.glow > 0) {
-    const g = (dark ? 0.18 : 0.35) * p.glow;
-    shadows.push(`inset 0 0 ${Math.max(p.bezel, 6)}px rgba(255,255,255,${g.toFixed(3)})`);
+  // In the fallback a white edge band would wash out a chosen tint colour.
+  if (p.glow > 0 && !(tier === 'fallback' && p.tint)) {
+    const g = Math.min(1, (dark ? 0.18 : 0.35) * p.glow);
+    const b = Math.max(p.bezel, 6);
+    // Fallback: a solid core along the edge before the fade, standing in for the
+    // bent edge zone that hides whatever crosses the edge in the full tier.
+    const spread = tier === 'fallback' ? `${(b * 0.3).toFixed(1)}px ` : '';
+    shadows.push(`inset 0 0 ${b}px ${spread}rgba(255,255,255,${g.toFixed(3)})`);
   }
-  if (tier === 'lite' && p.rim > 0) {
-    // Lite tier has no specular map; approximate the rim with thin inset lines.
+  if (tier === 'fallback' && p.rim > 0) {
+    // Fallback has no specular map: draw the rim as thin inset lines. Brightest
+    // on the side facing the light, the opposite side by rimDirection
+    // (0 = as bright, 1 = none), plus a faint line all the way round.
     const r = p.rim;
     const rad = (p.rimAngle * Math.PI) / 180;
-    const ox = Math.sin(rad);
-    const oy = -Math.cos(rad);
-    shadows.push(`inset ${(-ox * 1.5).toFixed(2)}px ${(-oy * 1.5).toFixed(2)}px 0.5px rgba(255,255,255,${(0.7 * r).toFixed(3)})`);
-    shadows.push(`inset ${(ox * 1).toFixed(2)}px ${(oy * 1).toFixed(2)}px 0.5px rgba(255,255,255,${(0.3 * r).toFixed(3)})`);
+    const w = Math.max(0.5, p.rimWidth);
+    const ox = Math.sin(rad) * w;
+    const oy = -Math.cos(rad) * w;
+    const back = Math.max(0, 1 - p.rimDirection);
+    shadows.push(`inset ${(-ox).toFixed(2)}px ${(-oy).toFixed(2)}px 0.5px rgba(255,255,255,${(0.6 * r).toFixed(3)})`);
+    if (back > 0) shadows.push(`inset ${ox.toFixed(2)}px ${oy.toFixed(2)}px 0.5px rgba(255,255,255,${(0.45 * r * back).toFixed(3)})`);
+    shadows.push(`inset 0 0 0 0.5px rgba(255,255,255,${(0.25 * r).toFixed(3)})`);
   }
-  if (tier === 'lite' && p.gloss > 0) {
-    // Lite gloss: a soft light-side inner highlight.
+  if (tier === 'fallback' && p.gloss > 0) {
+    // Fallback gloss: a soft light-side inner highlight.
     const rad = (p.rimAngle * Math.PI) / 180;
     const off = Math.max(p.bezel, 6) * 0.35;
     const g = (dark ? 0.2 : 0.35) * Math.min(p.gloss, 1.5);

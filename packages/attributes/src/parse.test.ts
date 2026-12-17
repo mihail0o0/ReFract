@@ -44,11 +44,11 @@ describe('parseAttributes', () => {
         'rmx-refract-light': 'top-left',
         'rmx-refract-tint': '#ff4a1c',
         'rmx-refract-theme': 'dark',
-        'rmx-refract-tier': 'lite',
+        'rmx-refract-tier': 'fallback',
       }),
     );
     expect(warnings).toEqual([]);
-    expect(options).toEqual({ preset: 'pill', bend: 0.6, blur: 10, light: -45, tint: '#ff4a1c', theme: 'dark', tier: 'lite' });
+    expect(options).toEqual({ preset: 'pill', bend: 0.6, blur: 10, light: -45, tint: '#ff4a1c', theme: 'dark', tier: 'fallback' });
   });
 
   it('warns about unknown presets and unreadable values', () => {

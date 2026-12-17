@@ -4,13 +4,15 @@
  * Usage: pnpm --filter @remenex/refract-bench tune <profile> [rounds] [key,key,...]
  * The optional key list limits tuning to those params (e.g. keep measured optics fixed).
  * Writes the best params to profiles/<profile>.json.
+ * TUNE_TIER=fallback tunes the CSS-only fallback tier instead and writes only
+ * what differs from the full profile to profiles/fallback-<profile>.json.
  */
 import { join } from 'node:path';
 import type { Page } from 'playwright';
 import { createServer } from 'vite';
 import { DEFAULT_PARAMS, PARAM_SCHEMA, type GlassParams } from '@remenex/refract-core';
 import {
-  closeBrowser, decodePng, getBrowser, hasReference, loadProfile, loadScenes, profileKey, readPng,
+  closeBrowser, decodePng, getBrowser, hasReference, loadFallbackProfile, loadProfile, loadScenes, profileKey, readPng,
   referencePath, ROOT, saveProfile,
 } from '../server/bench';
 import { compare, type Rgba } from '../server/metrics';
@@ -20,6 +22,7 @@ type Numeric = Omit<GlassParams, 'tint'>;
 const [profile = 'regular-light', roundsArg = '3', keysArg] = process.argv.slice(2);
 const only = keysArg ? new Set(keysArg.split(',')) : null;
 const rounds = Number(roundsArg);
+const fallbackTier = process.env.TUNE_TIER === 'fallback';
 const { device, scenes: all } = loadScenes();
 const onlyScenes = process.env.TUNE_SCENES ? new Set(process.env.TUNE_SCENES.split(',')) : null;
 const scenes = all.filter(
@@ -35,7 +38,7 @@ const browser = await getBrowser();
 const pages: { scene: Scene; page: Page; ref: Rgba }[] = [];
 for (const scene of scenes) {
   const page = await browser.newPage({ viewport: { width: device.width, height: device.height }, deviceScaleFactor: device.scale });
-  await page.goto(`${origin}/stage.html?scene=${scene.id}`);
+  await page.goto(`${origin}/stage.html?scene=${scene.id}${fallbackTier ? '&tier=fallback' : ''}`);
   await page.waitForFunction(() => window.__refractReady === true);
   pages.push({ scene, page, ref: readPng(referencePath(scene.id)) });
 }
@@ -52,7 +55,13 @@ async function evaluate(p: Numeric): Promise<number> {
 }
 
 const { tint: _t, ...defaults } = DEFAULT_PARAMS;
-let best: Numeric = { ...defaults, ...(loadProfile(profile) as Partial<Numeric>) };
+const fullProfile: Numeric = { ...defaults, ...(loadProfile(profile) as Partial<Numeric>) };
+let best: Numeric = fallbackTier ? { ...defaults, ...(loadFallbackProfile(profile) as Partial<Numeric>) } : fullProfile;
+/** What to store: the whole profile, or (fallback) only the keys that differ from the full one. */
+const toSave = (p: Numeric): Partial<Numeric> =>
+  fallbackTier
+    ? Object.fromEntries(Object.entries(p).filter(([k, v]) => fullProfile[k as keyof Numeric] !== v))
+    : p;
 let bestScore = await evaluate(best);
 console.log(`start ${bestScore.toFixed(2)} on ${scenes.map((s) => s.id).join(', ')}`);
 
@@ -80,7 +89,7 @@ for (let round = 0; round < rounds; round++) {
     }
   }
   console.log(`round ${round + 1}: ${bestScore.toFixed(2)}`);
-  if (!process.env.TUNE_DRY) saveProfile(profile, best);
+  if (!process.env.TUNE_DRY) saveProfile(fallbackTier ? `fallback-${profile}` : profile, toSave(best));
 }
 
 await closeBrowser();

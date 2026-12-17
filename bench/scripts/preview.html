@@ -82,7 +82,7 @@ select{font:inherit;font-size:16px;width:100%;min-height:44px;padding:0 10px;bor
   </section>
 
   <h2>Every test</h2>
-  <p class="soft">Drag across any image to swipe between Apple and ours, or switch to side by side. <strong>Full</strong> is the real-refraction version (Chrome, Edge, Arc). <strong>Lite</strong> is the fallback that Safari, every iPhone and Firefox get. Switch them all here, or one test at a time above its image.</p>
+  <p class="soft">Drag across any image to swipe between Apple and ours, or switch to side by side. <strong>Full</strong> is the real-refraction version (Chrome, Edge, Arc). <strong>Fallback</strong> is the fallback that Safari, every iPhone and Firefox get. Switch them all here, or one test at a time above its image.</p>
   <div class="ctrls">
     <div class="seg" role="group" aria-label="Comparison mode">
       <button id="m-swipe" aria-pressed="true">Swipe</button>
@@ -90,7 +90,7 @@ select{font:inherit;font-size:16px;width:100%;min-height:44px;padding:0 10px;bor
     </div>
     <div class="seg" role="group" aria-label="Our version, all tests">
       <button id="v-full" aria-pressed="true">Full</button>
-      <button id="v-lite" aria-pressed="false">Lite fallback</button>
+      <button id="v-fallback" aria-pressed="false">Fallback</button>
     </div>
   </div>
   <div class="grid" id="grid"></div>
@@ -123,7 +123,7 @@ select{font:inherit;font-size:16px;width:100%;min-height:44px;padding:0 10px;bor
       <label for="look">Look</label>
       <select id="look"><option value="panel">panel (regular), light</option><option value="panel-dark">panel (regular), dark</option><option value="clear">clear</option><option value="control">control</option><option value="dock">dock</option><option value="button">button</option><option value="button-dark">button, dark</option></select>
       <label for="tiersel">Version</label>
-      <select id="tiersel"><option value="full">Full (real refraction, Chrome/Edge/Arc)</option><option value="lite">Lite fallback (Safari, iPhone, Firefox)</option></select>
+      <select id="tiersel"><option value="full">Full (real refraction, Chrome/Edge/Arc)</option><option value="fallback">Fallback (Safari, iPhone, Firefox)</option></select>
       <div id="knobs"></div>
       <button type="button" id="reset" class="reset">Reset to preset</button>
       <div class="note" id="tier"></div>
@@ -146,17 +146,17 @@ let mode = 'swipe';
 
 $('mean').innerHTML = `${DATA.mean.toFixed(1)}<small> / 100</small>`;
 $('built').textContent = `Built ${DATA.built} UTC.`;
-$('lmean').textContent = `Lite fallback: ${DATA.liteMean.toFixed(1)}.`;
+$('lmean').textContent = `Fallback: ${DATA.fallbackMean.toFixed(1)}.`;
 const byId = Object.fromEntries(DATA.rows.map((r) => [r.id, r]));
-// Which of our versions each comparison shows ('full' | 'lite'), per test id.
+// Which of our versions each comparison shows ('full' | 'fallback'), per test id.
 const ver = {};
 let heroVer = 'full';
-const oursSrc = (id, v) => `img/${id}-${v === 'lite' ? 'lite' : 'ours'}.webp`;
-const oursName = (v) => (v === 'lite' ? 'ReFract lite' : 'ReFract');
-const stats = (r, v) => (v === 'lite' ? r.lite : r);
+const oursSrc = (id, v) => `img/${id}-${v === 'fallback' ? 'fallback' : 'ours'}.webp`;
+const oursName = (v) => (v === 'fallback' ? 'ReFract fallback' : 'ReFract');
+const stats = (r, v) => (v === 'fallback' ? r.fallback : r);
 const vtoggle = (v, key) => `<div class="vrow"><span class="soft">Our version</span>
   <div class="seg sm" role="group" aria-label="Our version" data-key="${key}">
-    <button data-v="full" aria-pressed="${v === 'full'}">Full</button><button data-v="lite" aria-pressed="${v === 'lite'}">Lite</button>
+    <button data-v="full" aria-pressed="${v === 'full'}">Full</button><button data-v="fallback" aria-pressed="${v === 'fallback'}">Fallback</button>
   </div></div>`;
 
 const swipe = (id, v = 'full') => `<img src="${oursSrc(id, v)}" alt="${oursName(v)}">
@@ -178,7 +178,7 @@ function wire(root) {
 function card(r) {
   const v = ver[r.id] || 'full';
   const st = stats(r, v);
-  return `<div class="row"><h3>${esc(r.title)}</h3><span class="score">${st.score.toFixed(1)}${v === 'lite' ? '<small class="soft"> lite</small>' : ''}</span></div>
+  return `<div class="row"><h3>${esc(r.title)}</h3><span class="score">${st.score.toFixed(1)}${v === 'fallback' ? '<small class="soft"> fallback</small>' : ''}</span></div>
     <div class="bar"><i style="width:${st.score.toFixed(1)}%"></i></div>
     ${vtoggle(v, r.id)}
     <div class="${mode === 'swipe' ? 'cmp' : ''}">${mode === 'swipe' ? swipe(r.id, v) : side(r.id, v)}</div>
@@ -195,9 +195,9 @@ function render() {
   syncGlobal();
 }
 function syncGlobal() {
-  const all = DATA.rows.every((r) => ver[r.id] === 'lite') ? 'lite' : DATA.rows.every((r) => (ver[r.id] || 'full') === 'full') ? 'full' : '';
+  const all = DATA.rows.every((r) => ver[r.id] === 'fallback') ? 'fallback' : DATA.rows.every((r) => (ver[r.id] || 'full') === 'full') ? 'full' : '';
   $('v-full').setAttribute('aria-pressed', String(all === 'full'));
-  $('v-lite').setAttribute('aria-pressed', String(all === 'lite'));
+  $('v-fallback').setAttribute('aria-pressed', String(all === 'fallback'));
 }
 function renderHero() {
   const first = DATA.rows[0];
@@ -213,7 +213,7 @@ document.addEventListener('click', (e) => {
   renderCard(key);
   syncGlobal();
 });
-for (const [id, v] of [['v-full', 'full'], ['v-lite', 'lite']]) {
+for (const [id, v] of [['v-full', 'full'], ['v-fallback', 'fallback']]) {
   $(id).addEventListener('click', () => {
     for (const r of DATA.rows) ver[r.id] = v;
     heroVer = v;
@@ -240,12 +240,12 @@ for (const [id, m] of [['m-swipe', 'swipe'], ['m-side', 'side']]) {
 const glass = $('glass');
 const chromium = !!navigator.userAgentData?.brands?.some((b) => b.brand === 'Chromium') && CSS.supports('backdrop-filter', 'blur(1px)');
 const urlTier = new URLSearchParams(location.search).get('refract');
-let tier = urlTier === 'lite' || !chromium ? 'lite' : 'full';
+let tier = urlTier === 'fallback' || !chromium ? 'fallback' : 'full';
 $('tiersel').value = tier;
 if (!chromium) $('tiersel').disabled = true;
 $('tier').textContent = chromium
-  ? 'Your browser can run both. Switch Version to Lite to see what Safari and iPhone visitors get.'
-  : 'Your browser gets the lite fallback. Open this page in Chrome, Edge or Arc to compare with the full version.';
+  ? 'Your browser can run both. Switch Version to Fallback to see what Safari and iPhone visitors get.'
+  : 'Your browser gets the fallback. Open this page in Chrome, Edge or Arc to compare with the full version.';
 const RC = window.RefractCore;
 let cfg = {};
 const base = () => {

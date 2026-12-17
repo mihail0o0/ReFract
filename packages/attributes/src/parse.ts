@@ -81,8 +81,8 @@ export function parseAttributes(get: (name: string) => string | null): ParseResu
   else if (theme && theme !== 'auto') warnings.push(`${PREFIX}-theme should be auto, light or dark.`);
 
   const tier = get(`${PREFIX}-tier`)?.trim().toLowerCase();
-  if (tier === 'full' || tier === 'lite') options.tier = tier;
-  else if (tier && tier !== 'auto') warnings.push(`${PREFIX}-tier should be auto, full or lite.`);
+  if (tier === 'full' || tier === 'fallback') options.tier = tier;
+  else if (tier && tier !== 'auto') warnings.push(`${PREFIX}-tier should be auto, full or fallback.`);
 
   return { options, warnings };
 }

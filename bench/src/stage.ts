@@ -16,7 +16,7 @@ declare global {
 }
 
 export type StageMessage =
-  | { type: 'params'; params: Partial<GlassParams>; tier?: 'full' | 'lite' }
+  | { type: 'params'; params: Partial<GlassParams>; tier?: 'full' | 'fallback' }
   | { type: 'scene'; sceneId: string };
 
 const { device, scenes } = sceneFile as SceneFile;
@@ -26,7 +26,7 @@ const initial = q.get('p');
 let params: Partial<GlassParams> = initial
   ? (JSON.parse(atob(initial.replace(/-/g, '+').replace(/_/g, '/'))) as Partial<GlassParams>)
   : {};
-let tier: 'full' | 'lite' = q.get('tier') === 'lite' ? 'lite' : 'full';
+let tier: 'full' | 'fallback' = q.get('tier') === 'fallback' ? 'fallback' : 'full';
 
 const stage = document.getElementById('stage')!;
 const bg = document.getElementById('bg') as HTMLImageElement;

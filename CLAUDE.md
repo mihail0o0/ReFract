@@ -28,15 +28,15 @@ The phased build plan lives in **`docs/PLAN.md`** — read it before starting wo
 - Displacement map generated **per element** from its actual size and computed `border-radius` (lens bends at edges, not generic noise). Regenerate on resize (ResizeObserver).
 - Plus: blur + saturation, specular rim, inner glow, subtle chromatic edge, cursor-following highlight.
 
-**Tier `lite`** — fallback (Safari, all iOS browsers, Firefox, low-power, or tier-full failure):
+**Tier `fallback`** — Safari, all iOS browsers, Firefox, low-power, or tier-full failure (called "lite" in early notes):
 - `backdrop-filter: blur() saturate()` (+ `-webkit-` prefix), specular rim and inner glow via layered inset box-shadows and gradient pseudo-elements, cursor highlight. No warping.
 - Must still clearly read as liquid glass — a large share of real visitors (every iPhone) will see this tier.
 
-**Detection:** do not trust `CSS.supports('backdrop-filter','url(#x)')` alone (some engines report support without rendering). Detect Chromium specifically + supports check. Allow override for testing: `rmx-refract-tier="full|lite"` per element and a URL flag (e.g. `?refract=lite`).
+**Detection:** do not trust `CSS.supports('backdrop-filter','url(#x)')` alone (some engines report support without rendering). Detect Chromium specifically + supports check. Allow override for testing: `rmx-refract-tier="full|fallback"` per element and a URL flag (e.g. `?refract=fallback`).
 
 **Accessibility:** `prefers-reduced-transparency` → more opaque glass; `prefers-reduced-motion` → no highlight/press animation.
 
-**Performance:** tier full is GPU-heavy. Only activate elements near the viewport (IntersectionObserver), cap concurrent full-tier elements (configurable), degrade extras to lite.
+**Performance:** tier full is GPU-heavy. Only activate elements near the viewport (IntersectionObserver), cap concurrent full-tier elements (configurable), degrade extras to fallback.
 
 ## Attribute API (core set — keep it small)
 ```html
@@ -67,7 +67,7 @@ Value rules (so they are easy to write): sizes are **whole px** (`8`), strengths
 | `rmx-refract-tint` | any CSS colour | none |
 | `rmx-refract-theme` | `auto` / `light` / `dark` | `auto` |
 | `rmx-refract-interactive` | flag: cursor highlight + press squish | off (on for `button`) |
-| `rmx-refract-tier` | `auto` / `full` / `lite` | `auto` |
+| `rmx-refract-tier` | `auto` / `full` / `fallback` | `auto` |
 
 The public settings live in core as `GlassConfig` / `CONFIG_SPEC` (`packages/core/src/config.ts`) and map onto the internal, bench-tuned `GlassParams`; the attribute parser is `packages/attributes/src/parse.ts`.
 
@@ -119,7 +119,7 @@ Detailed in `docs/PLAN.md`. Order agreed with the owner:
 0. **Scaffold** — monorepo, TS strict, tooling.
 1. **Testing bench** — Apple liquid glass reference captures vs our render, diff + scores, live tuning, and a way for the owner to mark problems for Claude to fix.
 2. **Library, tier `full`** — as close to pixel-perfect as possible; reasonable performance; "okay" compatibility is acceptable.
-3. **Library, tier `lite`** — the broadly compatible fallback, tuned on the same bench.
+3. **Library, tier `fallback`** — the broadly compatible fallback, tuned on the same bench.
 4. Demo page → Webflow cloneable components → React / Next.js adapters, then others.
 
 ## Context

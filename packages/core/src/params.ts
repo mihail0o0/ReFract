@@ -1,7 +1,7 @@
 import { configToParams, type GlassConfig } from './config.ts';
 
-/** Rendering tier. `full` = SVG refraction (Chromium), `lite` = CSS-only fallback. */
-export type Tier = 'full' | 'lite';
+/** Rendering tier. `full` = SVG refraction (Chromium), `fallback` = CSS-only fallback. */
+export type Tier = 'full' | 'fallback';
 export type Theme = 'light' | 'dark';
 
 /**
@@ -136,7 +136,7 @@ export const PARAM_SCHEMA: readonly ParamSpec[] = [
   { key: 'rimWidth', label: 'Rim width', min: 0.25, max: 4, step: 0.05, group: 'surface' },
   { key: 'rimWhite', label: 'Rim whiteness', min: 0, max: 1, step: 0.01, group: 'surface' },
   { key: 'rimDirection', label: 'Rim direction', min: 0, max: 1, step: 0.01, group: 'surface' },
-  { key: 'glow', label: 'Inner glow', min: 0, max: 1, step: 0.01, group: 'surface' },
+  { key: 'glow', label: 'Inner glow', min: 0, max: 2.5, step: 0.01, group: 'surface' },
   { key: 'gloss', label: 'Gloss', min: 0, max: 1.5, step: 0.01, group: 'surface' },
   { key: 'ambient', label: 'Ambient colour', min: 0, max: 1, step: 0.01, group: 'optics' },
   { key: 'tintAmount', label: 'Tint amount', min: 0, max: 1, step: 0.01, group: 'surface' },
@@ -149,6 +149,11 @@ export const PARAM_SCHEMA: readonly ParamSpec[] = [
 export interface Preset {
   light: Partial<GlassParams>;
   dark: Partial<GlassParams>;
+  /**
+   * Adjustments used only in the fallback tier (no refraction, CSS only),
+   * tuned separately on the bench so that tier still reads like Apple's glass.
+   */
+  fallback?: { light?: Partial<GlassParams>; dark?: Partial<GlassParams> };
 }
 
 // Regular glass, tuned on the bench against Apple's `.glassEffect(.regular)`.
@@ -163,7 +168,14 @@ const REGULAR_DARK: Partial<GlassParams> = {
   ...REGULAR_LIGHT, saturation: 1.3, brightness: 0.6, rim: 0.5, rimSharpness: 2.1, rimWhite: 0.7,
   tintAmount: 0.4, ambient: 0.4, shadowOpacity: 0.2,
 };
-const REGULAR: Preset = { light: REGULAR_LIGHT, dark: REGULAR_DARK };
+// Fallback tier (CSS only, no bending), tuned on the bench separately: a
+// stronger white rim and a soft white band inside the edge stand in for the
+// bent edge zone; dark gets more colour through (84 vs 80 before tuning).
+const REGULAR_FALLBACK: Preset['fallback'] = {
+  light: { saturation: 1.5, brightness: 0.95, rim: 1.05, rimWidth: 0.75, glow: 1 },
+  dark: { blur: 8, saturation: 2.1, brightness: 0.7, rim: 0.35, rimWidth: 0.75, glow: 0.35, tintAmount: 0.67 },
+};
+const REGULAR: Preset = { light: REGULAR_LIGHT, dark: REGULAR_DARK, fallback: REGULAR_FALLBACK };
 
 // Clear glass (`.glassEffect(.clear)`): nearly no frosting, no shadow.
 const CLEAR_LIGHT: Partial<GlassParams> = {
@@ -191,7 +203,12 @@ export const PRESETS = {
   pill: REGULAR,
   card: REGULAR,
   /** Clear glass over rich imagery. */
-  clear: { light: CLEAR_LIGHT, dark: { ...CLEAR_LIGHT, brightness: 0.9, rimWhite: 0.3, tintAmount: 0.1 } },
+  clear: {
+    light: CLEAR_LIGHT,
+    dark: { ...CLEAR_LIGHT, brightness: 0.9, rimWhite: 0.3, tintAmount: 0.1 },
+    // Fallback: a strong white edge band hides what crosses the edge, like the bend does.
+    fallback: { light: { rim: 1.1, glow: 2, gloss: 0.3 }, dark: { rim: 1.1, glow: 2, gloss: 0.3 } },
+  },
   /** Control Center module: large clear tile with a deep lens edge. */
   control: themed({ ...CONTROL_BASE, bezel: 28, refraction: 22, profile: 2.5, gloss: 0.35 }, CONTROL_DARK_EXTRA),
   /** Dock / toolbar: control glass, slimmer edge. */
@@ -207,12 +224,14 @@ export function isPresetName(name: string): name is PresetName {
 }
 
 /**
- * Final params: defaults ← preset (for the theme) ← raw `params` ← public settings ← tint.
+ * Final params: defaults ← preset (for the theme; plus its fallback adjustments in the
+ * fallback tier) ← raw `params` ← public settings ← tint.
  * With no preset, the `panel` preset is used.
  */
 export function resolveParams(options: AttachOptions, theme: Theme = options.theme ?? 'light'): GlassParams {
-  const preset = PRESETS[options.preset ?? 'panel'][theme];
-  const out: GlassParams = { ...DEFAULT_PARAMS, ...preset };
+  const preset: Preset = PRESETS[options.preset ?? 'panel'];
+  const fallback = options.tier === 'fallback' ? preset.fallback?.[theme] : undefined;
+  const out: GlassParams = { ...DEFAULT_PARAMS, ...preset[theme], ...fallback };
   const layers: Partial<GlassParams>[] = [options.params ?? {}, configToParams(options)];
   if (options.tint !== undefined) layers.push({ tint: options.tint });
   for (const layer of layers) {

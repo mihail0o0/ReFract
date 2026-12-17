@@ -25,6 +25,15 @@ describe('presets', () => {
     expect(resolveParams({ preset: 'panel', theme: 'dark' }).rimWhite).toBe(PRESETS.panel.dark.rimWhite);
   });
 
+  it('applies fallback adjustments only in the fallback tier, under explicit options', () => {
+    const full = resolveParams({ preset: 'panel' });
+    const fb = resolveParams({ preset: 'panel', tier: 'fallback' });
+    expect(full.glow).toBe(0);
+    expect(fb.glow).toBe(PRESETS.panel.fallback?.light?.glow);
+    expect(resolveParams({ preset: 'panel', tier: 'fallback', theme: 'dark' }).blur).toBe(PRESETS.panel.fallback?.dark?.blur);
+    expect(resolveParams({ preset: 'panel', tier: 'fallback', blur: 3 }).blur).toBe(3);
+  });
+
   it('recognises preset names', () => {
     expect(isPresetName('pill')).toBe(true);
     expect(isPresetName('toString')).toBe(false);

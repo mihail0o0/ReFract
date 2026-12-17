@@ -122,7 +122,7 @@ function syncParamsUi(): void {
 }
 
 function pushParams(): void {
-  const msg: StageMessage = { type: 'params', params: state.params, tier: ui.tier.value as 'full' | 'lite' };
+  const msg: StageMessage = { type: 'params', params: state.params, tier: ui.tier.value as 'full' | 'fallback' };
   ui.ours.contentWindow?.postMessage(msg, location.origin);
 }
 

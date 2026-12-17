@@ -1,4 +1,4 @@
-import { buildLensMaps, smoothCorner, type Shape } from './lens.ts';
+import { buildLensMaps, outlinePath, smoothCorner, type Shape } from './lens.ts';
 import { applyAccessibility, readAccessibility, watchAccessibility } from './accessibility.ts';
 import { resolveParams, type AttachOptions, type GlassParams, type Theme, type Tier } from './params.ts';
 
@@ -15,6 +15,10 @@ const STYLE_PROPS = [
   '-webkit-backdrop-filter',
   'background-color',
   'box-shadow',
+  'background-image',
+  'background-size',
+  'background-repeat',
+  'background-position',
 ] as const;
 
 let uid = 0;
@@ -191,9 +195,16 @@ function surfaceStyles(
   width: number,
   height: number,
   opaque = false,
+  shape?: Shape,
 ): Record<string, string> {
   const dark = theme === 'dark';
   const shadows: string[] = [];
+  // Continuous (squircle) corners are clipped by a corner helper, which cuts
+  // box-shadow lines off in the corners. There, thin lines are drawn as an SVG
+  // that follows the exact outline instead.
+  const smooth = !!shape && Math.abs((shape.exponent ?? 2) - 2) > 1e-3 && shape.radius > 0;
+  const svg: string[] = [];
+  const defsSvg: string[] = [];
   if (p.shadowOpacity > 0) {
     shadows.push(`0 ${p.shadowY}px ${p.shadowBlur}px rgba(0,0,0,${p.shadowOpacity.toFixed(3)})`);
   }
@@ -216,9 +227,24 @@ function surfaceStyles(
     const ox = Math.sin(rad) * w;
     const oy = -Math.cos(rad) * w;
     const back = Math.max(0, 1 - p.rimDirection);
-    shadows.push(`inset ${(-ox).toFixed(2)}px ${(-oy).toFixed(2)}px 0.5px rgba(255,255,255,${(0.6 * r).toFixed(3)})`);
-    if (back > 0) shadows.push(`inset ${ox.toFixed(2)}px ${oy.toFixed(2)}px 0.5px rgba(255,255,255,${(0.45 * r * back).toFixed(3)})`);
-    shadows.push(`inset 0 0 0 0.5px rgba(255,255,255,${(0.25 * r).toFixed(3)})`);
+    if (smooth && shape) {
+      // Same look as the shadows below: bright on the light side, `back` on the
+      // far side, a faint line between, as one gradient stroke along the outline.
+      const a = (v: number): string => Math.min(1, v).toFixed(3);
+      const sx = Math.sin(rad);
+      const sy = -Math.cos(rad);
+      defsSvg.push(
+        `<linearGradient id="r" x1="${(0.5 + 0.5 * sx).toFixed(3)}" y1="${(0.5 + 0.5 * sy).toFixed(3)}" x2="${(0.5 - 0.5 * sx).toFixed(3)}" y2="${(0.5 - 0.5 * sy).toFixed(3)}">` +
+          `<stop offset="0" stop-color="#fff" stop-opacity="${a(0.85 * r)}"/>` +
+          `<stop offset="0.5" stop-color="#fff" stop-opacity="${a(0.25 * r)}"/>` +
+          `<stop offset="1" stop-color="#fff" stop-opacity="${a((0.25 + 0.45 * back) * r)}"/></linearGradient>`,
+      );
+      svg.push(`<path d="${outlinePath(shape, w / 2)}" fill="none" stroke="url(#r)" stroke-width="${w}"/>`);
+    } else {
+      shadows.push(`inset ${(-ox).toFixed(2)}px ${(-oy).toFixed(2)}px 0.5px rgba(255,255,255,${(0.6 * r).toFixed(3)})`);
+      if (back > 0) shadows.push(`inset ${ox.toFixed(2)}px ${oy.toFixed(2)}px 0.5px rgba(255,255,255,${(0.45 * r * back).toFixed(3)})`);
+      shadows.push(`inset 0 0 0 0.5px rgba(255,255,255,${(0.25 * r).toFixed(3)})`);
+    }
   }
   if (tier === 'fallback' && p.gloss > 0) {
     // Fallback gloss: a soft light-side inner highlight.
@@ -250,12 +276,22 @@ function surfaceStyles(
   const amount = p.tint || opaque ? p.tintAmount : Math.min(1, p.tintAmount * frostScale(width, height));
   if (p.outline > 0) {
     const line = dark ? `rgba(255,255,255,${(0.55 * p.outline).toFixed(3)})` : `rgba(0,0,0,${(0.4 * p.outline).toFixed(3)})`;
-    shadows.unshift(`inset 0 0 0 1px ${line}`);
+    if (smooth && shape) svg.push(`<path d="${outlinePath(shape, 0.5)}" fill="none" stroke="${line}" stroke-width="1"/>`);
+    else shadows.unshift(`inset 0 0 0 1px ${line}`);
   }
-  return {
+  const out: Record<string, string> = {
     'background-color': `color-mix(in srgb, ${tint} ${(amount * 100).toFixed(1)}%, transparent)`,
     'box-shadow': shadows.join(', ') || 'none',
   };
+  if (svg.length && shape) {
+    const doc =
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${shape.width}" height="${shape.height}" viewBox="0 0 ${shape.width} ${shape.height}" preserveAspectRatio="none">` +
+      (defsSvg.length ? `<defs>${defsSvg.join('')}</defs>` : '') +
+      svg.join('') +
+      '</svg>';
+    out['--rmx-refract-lines'] = `url("data:image/svg+xml,${encodeURIComponent(doc)}")`;
+  }
+  return out;
 }
 
 /**
@@ -267,6 +303,14 @@ export function attach(element: HTMLElement, options: AttachOptions = {}): Refra
   const id = `rmx-refract-${++uid}`;
   const saved = new Map<string, string>();
   for (const prop of STYLE_PROPS) saved.set(prop, element.style.getPropertyValue(prop));
+  // The designer's own background layers, kept under the SVG lines layer.
+  const cs = doc.defaultView?.getComputedStyle(element);
+  const baseBg = {
+    image: cs?.backgroundImage ?? 'none',
+    size: cs?.backgroundSize ?? 'auto',
+    repeat: cs?.backgroundRepeat ?? 'repeat',
+    position: cs?.backgroundPosition ?? '0% 0%',
+  };
 
   let opts: AttachOptions = { ...options };
   let filterEl: SVGFilterElement | null = null;
@@ -295,11 +339,22 @@ export function attach(element: HTMLElement, options: AttachOptions = {}): Refra
     const p: GlassParams = { ...p0, bezel: p0.bezel * bezelScale(width, height) };
 
     const opaque = prefs.reduceTransparency || prefs.increaseContrast;
-    for (const [k, v] of Object.entries(surfaceStyles(p, theme, tier, width, height, opaque))) {
-      element.style.setProperty(k, v);
-    }
-
     const shape = cornerShape(width, height);
+    const { '--rmx-refract-lines': lines, ...styles } = surfaceStyles(p, theme, tier, width, height, opaque, shape);
+    for (const [k, v] of Object.entries(styles)) element.style.setProperty(k, v);
+    if (lines) {
+      const keep = baseBg.image !== 'none';
+      element.style.setProperty('background-image', keep ? `${lines}, ${baseBg.image}` : lines);
+      element.style.setProperty('background-size', keep ? `100% 100%, ${baseBg.size}` : '100% 100%');
+      element.style.setProperty('background-repeat', keep ? `no-repeat, ${baseBg.repeat}` : 'no-repeat');
+      element.style.setProperty('background-position', keep ? `0 0, ${baseBg.position}` : '0 0');
+    } else {
+      for (const k of ['background-image', 'background-size', 'background-repeat', 'background-position'] as const) {
+        const v = saved.get(k);
+        if (v) element.style.setProperty(k, v);
+        else element.style.removeProperty(k);
+      }
+    }
     const css = `blur(${p.blur}px) saturate(${p.saturation}) brightness(${p.brightness})`;
     if (tier === 'full' && width > 0 && height > 0) {
       const dpr = Math.min(3, Math.max(1, doc.defaultView?.devicePixelRatio ?? 1));

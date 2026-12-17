@@ -207,3 +207,44 @@ export function buildLensMaps(shape: Shape, opts: LensOptions, scale = 1): LensM
   }
   return { width: w, height: h, displacement, specular, gloss, maxDisplacement: maxD };
 }
+
+/**
+ * SVG path of the shape's outline, moved `inset` px inwards (for a stroke of
+ * width 2·inset drawn just inside the edge). Superellipse corners are sampled,
+ * so lines follow continuous (squircle) corners exactly where CSS box-shadows,
+ * which only know plain round corners, would be cut off by the corner clip.
+ */
+export function outlinePath(shape: Shape, inset = 0.5): string {
+  const { width: w, height: h } = shape;
+  const R = Math.max(0, Math.min(shape.radius, w / 2, h / 2) - inset);
+  const n = shape.exponent ?? 2;
+  const l = inset;
+  const t = inset;
+  const r = w - inset;
+  const b = h - inset;
+  const f = (v: number): string => (Math.round(v * 100) / 100).toString();
+  const STEPS = 16;
+  // One corner as points from the end of one side to the start of the next;
+  // (cx, cy) is the corner box's inner point, (sx, sy) the corner's direction.
+  const corner = (cx: number, cy: number, sx: number, sy: number, startOnX: boolean): string => {
+    let d = '';
+    for (let i = 1; i <= STEPS; i++) {
+      const a = ((startOnX ? i : STEPS - i) / STEPS) * (Math.PI / 2);
+      const x = cx + sx * R * Math.pow(Math.cos(a), 2 / n);
+      const y = cy + sy * R * Math.pow(Math.sin(a), 2 / n);
+      d += ` L${f(x)} ${f(y)}`;
+    }
+    return d;
+  };
+  return (
+    `M${f(l + R)} ${f(t)} L${f(r - R)} ${f(t)}` +
+    corner(r - R, t + R, 1, -1, false) +
+    ` L${f(r)} ${f(b - R)}` +
+    corner(r - R, b - R, 1, 1, true) +
+    ` L${f(l + R)} ${f(b)}` +
+    corner(l + R, b - R, -1, 1, false) +
+    ` L${f(l)} ${f(t + R)}` +
+    corner(l + R, t + R, -1, -1, true) +
+    ' Z'
+  );
+}

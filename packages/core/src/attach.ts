@@ -225,10 +225,16 @@ function surfaceStyles(p: GlassParams, theme: Theme, tier: Tier, width: number, 
     // own colour, where the bend would cover what sits under that edge.
     const rad = (p.rimAngle * Math.PI) / 180;
     const b = Math.max(p.bezel, 6);
-    const k = b * 0.9;
+    const dx = Math.sin(rad);
+    const dy = -Math.cos(rad);
+    const frost = (f: number): string => `color-mix(in srgb, ${tint} ${(Math.min(1, f) * 100).toFixed(1)}%, transparent)`;
+    // Two layers: a tight, nearly solid strip right at the edge (where text
+    // under the edge shows most), and a wide soft fade further in.
+    const near = b * 0.45;
+    const far = b * 0.9;
     shadows.push(
-      `inset ${(Math.sin(rad) * k).toFixed(2)}px ${(-Math.cos(rad) * k).toFixed(2)}px ${(b * 1.5).toFixed(1)}px ` +
-        `color-mix(in srgb, ${tint} ${(Math.min(1, p.farFrost) * 100).toFixed(1)}%, transparent)`,
+      `inset ${(dx * near).toFixed(2)}px ${(dy * near).toFixed(2)}px ${(b * 0.5).toFixed(1)}px ${frost(p.farFrost)}`,
+      `inset ${(dx * far).toFixed(2)}px ${(dy * far).toFixed(2)}px ${(b * 1.5).toFixed(1)}px ${frost(p.farFrost * 0.7)}`,
     );
   }
   // Only the default frost adapts to size; a chosen tint colour stays as set.

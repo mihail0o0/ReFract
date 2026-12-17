@@ -50,13 +50,18 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .live{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:24px;margin-top:18px}
 @media(max-width:860px){.live{grid-template-columns:minmax(0,1fr)}}
 #stage{position:relative;height:520px;clip-path:inset(0 round 16px);background-size:cover;background-position:center}
+/* Keep the glass in view while scrolling the sliders, where the screen is big enough. */
+@media(min-width:861px) and (min-height:600px){#stage{position:sticky;top:16px;align-self:start}}
 #glass{position:absolute;left:60px;top:150px;width:320px;height:200px;border-radius:32px;cursor:grab;touch-action:none;display:grid;place-items:center;font:600 17px system-ui,sans-serif;color:#0009}
 #glass.pill{width:240px;height:64px;border-radius:32px}
 #glass.round{width:120px;height:120px;border-radius:60px}
 #glass.dark{color:#fffa}
 .sbs{display:grid;gap:20px}
 .knob{margin-top:10px}.knob label{display:flex;justify-content:space-between;margin:0 0 2px}.knob output{font:600 14px ui-monospace,Menlo,monospace;color:var(--ink)}
-.knob input{width:100%;accent-color:var(--blue)}.knob small{display:block;color:var(--soft);font-size:12px;line-height:1.35}
+.knob input{width:100%;accent-color:var(--blue)}
+.a11y{border:1px solid var(--line);border-radius:12px;padding:6px 14px 10px;margin:14px 0 0}.a11y legend{font-size:14px;color:var(--soft);padding:0 6px}
+label.chk{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px;min-height:36px;margin:0;cursor:pointer}label.chk input{width:20px;height:20px;accent-color:var(--blue)}
+.knob.preview-only{border-top:1px dashed var(--line);padding-top:10px;margin-top:14px}.knob em{font-style:normal;font-size:12px}.knob small{display:block;color:var(--soft);font-size:12px;line-height:1.35}
 .reset{margin-top:12px;font:inherit;font-size:14px;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 .code{margin:16px 0 0}.code pre{margin:6px 0 0;padding:14px 16px;border-radius:12px;background:var(--card);overflow-x:auto;font:13px/1.6 ui-monospace,Menlo,monospace;white-space:pre-wrap}
 .presets{display:grid;grid-template-columns:minmax(0,402px) 1fr;gap:24px;align-items:start}
@@ -124,6 +129,10 @@ select{font:inherit;font-size:16px;width:100%;min-height:44px;padding:0 10px;bor
       <select id="look"><option value="panel">panel (regular), light</option><option value="panel-dark">panel (regular), dark</option><option value="clear">clear</option><option value="control">control</option><option value="dock">dock</option><option value="button">button</option><option value="button-dark">button, dark</option></select>
       <label for="tiersel">Version</label>
       <select id="tiersel"><option value="full">Full (real refraction, Chrome/Edge/Arc)</option><option value="fallback">Fallback (Safari, iPhone, Firefox)</option></select>
+      <fieldset class="a11y"><legend>Accessibility (simulate the visitor's system setting)</legend>
+        <label class="chk"><input type="checkbox" id="a-transp"> Reduce transparency</label>
+        <label class="chk"><input type="checkbox" id="a-contrast"> Increase contrast</label>
+      </fieldset>
       <div id="knobs"></div>
       <button type="button" id="reset" class="reset">Reset to preset</button>
       <div class="note" id="tier"></div>
@@ -253,7 +262,16 @@ const base = () => {
   return { preset: k.replace(/-dark$/, ''), theme: k.endsWith('dark') ? 'dark' : 'light' };
 };
 const defaults = () => RC.paramsToConfig(RC.resolveParams(base()));
-const look = () => ({ ...base(), ...cfg, tier, ...corners() });
+// Preview only: transparency is not a library setting (it comes from the preset
+// and theme), but it helps to see how glass reads at other frost levels.
+let transp; // undefined = the preset's own
+const frostDefault = () => 1 - RC.resolveParams({ ...base(), tier }).tintAmount;
+// Unticked = follow the real system setting; ticked = force it on.
+const a11y = () => ({
+  reduceTransparency: $('a-transp').checked || undefined,
+  increaseContrast: $('a-contrast').checked || undefined,
+});
+const look = () => ({ ...base(), ...cfg, tier, ...corners(), params: transp === undefined ? undefined : { tintAmount: 1 - transp }, accessibility: a11y() });
 const fmt = (s, v) => s.kind === 'deg' ? `${v}°` : s.kind === 'px' ? `${v}px` : v.toFixed(2);
 function buildKnobs() {
   const d = defaults();
@@ -261,8 +279,17 @@ function buildKnobs() {
   $('knobs').innerHTML = RC.CONFIG_SPEC.map((s) => `<div class="knob">
     <label for="k-${s.key}"><span>${esc(s.label)}</span><output id="o-${s.key}">${fmt(s, d[s.key])}</output></label>
     <input type="range" id="k-${s.key}" data-key="${s.key}" min="${s.min}" max="${s.max}" step="${s.kind === 'unit' ? 0.01 : 1}" value="${d[s.key]}">
-    <small>${esc(s.help)}</small></div>`).join('');
-  $('knobs').querySelectorAll('input').forEach((input) => input.addEventListener('input', () => {
+    <small>${esc(s.help)}</small></div>`).join('') + `<div class="knob preview-only">
+    <label for="k-transp"><span>Transparency <em>(preview only)</em></span><output id="o-transp">${frostDefault().toFixed(2)}</output></label>
+    <input type="range" id="k-transp" min="0" max="1" step="0.01" value="${frostDefault()}">
+    <small>Not an attribute: in the library transparency comes from the preset (clear vs the rest) and the theme. 1 = no frost at all.</small></div>`;
+  transp = undefined;
+  $('k-transp').addEventListener('input', () => {
+    transp = Number($('k-transp').value);
+    $('o-transp').textContent = transp.toFixed(2);
+    inst?.update(look());
+  });
+  $('knobs').querySelectorAll('input[data-key]').forEach((input) => input.addEventListener('input', () => {
     const s = RC.CONFIG_SPEC.find((x) => x.key === input.dataset.key);
     const v = Number(input.value);
     cfg[s.key] = v;
@@ -305,13 +332,18 @@ $('reset').addEventListener('click', () => { buildKnobs(); inst?.update({ ...loo
 const setBg = () => { $('stage').style.backgroundImage = `url(img/bg-${$('bg').value}.webp)`; };
 setBg();
 $('bg').addEventListener('change', setBg);
+for (const id of ['a-transp', 'a-contrast']) $(id).addEventListener('change', () => inst?.update(look()));
 $('shape').addEventListener('change', () => {
   glass.classList.toggle('pill', $('shape').value === 'pill');
   glass.classList.toggle('round', $('shape').value === 'round');
   shapeGlass();
   inst?.update(look());
 });
-$('tiersel').addEventListener('change', () => { tier = $('tiersel').value; inst?.update(look()); });
+$('tiersel').addEventListener('change', () => {
+  tier = $('tiersel').value;
+  if (transp === undefined) { $('k-transp').value = frostDefault(); $('o-transp').textContent = frostDefault().toFixed(2); }
+  inst?.update(look());
+});
 $('look').addEventListener('change', () => {
   glass.classList.toggle('dark', $('look').value.endsWith('dark'));
   // New preset: start from its own defaults (clear old slider values).

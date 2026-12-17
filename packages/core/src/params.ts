@@ -54,6 +54,11 @@ export interface GlassParams {
    */
   farFrost: number;
   /**
+   * Contrast outline (0–1): a thin line inside the edge, dark on light glass and
+   * light on dark glass. Set by the "increase contrast" accessibility setting.
+   */
+  outline: number;
+  /**
    * Ambient colour (0–1): mixes in a very wide blur of the backdrop so the
    * glass carries the average colour around it, as Apple's dark glass does.
    */
@@ -71,6 +76,8 @@ export interface GlassParams {
  * rim, gloss, dispersion, shadow, light) are what designers use; `params`
  * reaches the raw internal tuning values and is for the bench / power users.
  */
+import type { AccessibilityPrefs } from './accessibility.ts';
+
 export interface AttachOptions extends GlassConfig {
   /** Named look to start from; settings override it. Default `panel`. */
   preset?: PresetName;
@@ -91,6 +98,12 @@ export interface AttachOptions extends GlassConfig {
   cornerRadius?: number;
   /** Advanced: raw internal params, applied after the preset and before the public settings. */
   params?: Partial<GlassParams>;
+  /**
+   * Accessibility. By default the visitor's system settings are followed
+   * (reduced transparency, increased contrast, reduced motion); set a value
+   * here only to force one on or off, e.g. for testing.
+   */
+  accessibility?: AccessibilityPrefs;
 }
 
 export const DEFAULT_PARAMS: Readonly<GlassParams> = {
@@ -112,6 +125,7 @@ export const DEFAULT_PARAMS: Readonly<GlassParams> = {
   tintAmount: 0.12,
   gloss: 0,
   farFrost: 0,
+  outline: 0,
   ambient: 0,
   // Measured on Apple's regular glass: ~6–7% darker just below, gone by ~35pt.
   shadowOpacity: 0.12,
@@ -145,6 +159,7 @@ export const PARAM_SCHEMA: readonly ParamSpec[] = [
   { key: 'rimDirection', label: 'Rim direction', min: 0, max: 1, step: 0.01, group: 'surface' },
   { key: 'glow', label: 'Inner glow', min: 0, max: 2.5, step: 0.01, group: 'surface' },
   { key: 'gloss', label: 'Gloss', min: 0, max: 1.5, step: 0.01, group: 'surface' },
+  { key: 'outline', label: 'Contrast outline', min: 0, max: 1, step: 0.01, group: 'surface' },
   { key: 'farFrost', label: 'Far-side frost (fallback)', min: 0, max: 1, step: 0.01, group: 'surface' },
   { key: 'ambient', label: 'Ambient colour', min: 0, max: 1, step: 0.01, group: 'optics' },
   { key: 'tintAmount', label: 'Tint amount', min: 0, max: 1, step: 0.01, group: 'surface' },

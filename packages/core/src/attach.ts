@@ -1,4 +1,5 @@
 import { buildLensMaps, smoothCorner, type Shape } from './lens.ts';
+import { applyAccessibility, readAccessibility, watchAccessibility } from './accessibility.ts';
 import { resolveParams, type AttachOptions, type GlassParams, type Theme, type Tier } from './params.ts';
 
 export interface RefractInstance {
@@ -183,7 +184,14 @@ export function bezelScale(width: number, height: number): number {
   return Math.min(1.1, Math.max(0.6, 0.79 + 0.1845 * Math.log(m / 64)));
 }
 
-function surfaceStyles(p: GlassParams, theme: Theme, tier: Tier, width: number, height: number): Record<string, string> {
+function surfaceStyles(
+  p: GlassParams,
+  theme: Theme,
+  tier: Tier,
+  width: number,
+  height: number,
+  opaque = false,
+): Record<string, string> {
   const dark = theme === 'dark';
   const shadows: string[] = [];
   if (p.shadowOpacity > 0) {
@@ -238,7 +246,12 @@ function surfaceStyles(p: GlassParams, theme: Theme, tier: Tier, width: number, 
     );
   }
   // Only the default frost adapts to size; a chosen tint colour stays as set.
-  const amount = p.tint ? p.tintAmount : Math.min(1, p.tintAmount * frostScale(width, height));
+  // (Accessibility asks for opaque glass: then size never thins it out.)
+  const amount = p.tint || opaque ? p.tintAmount : Math.min(1, p.tintAmount * frostScale(width, height));
+  if (p.outline > 0) {
+    const line = dark ? `rgba(255,255,255,${(0.55 * p.outline).toFixed(3)})` : `rgba(0,0,0,${(0.4 * p.outline).toFixed(3)})`;
+    shadows.unshift(`inset 0 0 0 1px ${line}`);
+  }
   return {
     'background-color': `color-mix(in srgb, ${tint} ${(amount * 100).toFixed(1)}%, transparent)`,
     'box-shadow': shadows.join(', ') || 'none',
@@ -273,14 +286,16 @@ export function attach(element: HTMLElement, options: AttachOptions = {}): Refra
     frame = 0;
     const tier: Tier = opts.tier ?? 'full';
     const theme: Theme = opts.theme ?? 'light';
-    const p0 = resolveParams(opts, theme);
+    const prefs = readAccessibility(doc.defaultView, opts.accessibility);
+    const p0 = applyAccessibility(resolveParams(opts, theme), prefs, theme);
     const rect = element.getBoundingClientRect();
     // getBoundingClientRect includes transforms; offsetWidth is layout size.
     const width = element.offsetWidth || rect.width;
     const height = element.offsetHeight || rect.height;
     const p: GlassParams = { ...p0, bezel: p0.bezel * bezelScale(width, height) };
 
-    for (const [k, v] of Object.entries(surfaceStyles(p, theme, tier, width, height))) {
+    const opaque = prefs.reduceTransparency || prefs.increaseContrast;
+    for (const [k, v] of Object.entries(surfaceStyles(p, theme, tier, width, height, opaque))) {
       element.style.setProperty(k, v);
     }
 
@@ -310,6 +325,8 @@ export function attach(element: HTMLElement, options: AttachOptions = {}): Refra
   };
 
   const ro = new ResizeObserver(schedule);
+  // Follow the visitor's accessibility settings live (they can change while the page is open).
+  const unwatch = watchAccessibility(doc.defaultView, schedule);
   ro.observe(element);
   render();
 
@@ -320,6 +337,7 @@ export function attach(element: HTMLElement, options: AttachOptions = {}): Refra
     },
     destroy() {
       ro.disconnect();
+      unwatch();
       if (frame) cancelAnimationFrame(frame);
       filterEl?.remove();
       for (const [k, v] of saved) {

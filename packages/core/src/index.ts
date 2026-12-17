@@ -25,3 +25,4 @@ export {
   type GlassConfig,
 } from './config.ts';
 export { bezelScale, frostScale } from './attach.ts';
+export { applyAccessibility, readAccessibility, watchAccessibility, type AccessibilityPrefs } from './accessibility.ts';

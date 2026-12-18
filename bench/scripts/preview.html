@@ -331,9 +331,47 @@ function shapeGlass() {
   shadowTwin.style.boxShadow = p.shadowOpacity > 0 ? `0 ${p.shadowY}px ${p.shadowBlur}px rgba(0,0,0,${p.shadowOpacity})` : 'none';
 }
 const corners = () => (SQ ? { cornerSmoothing: SMOOTH, cornerRadius: radiusFor() } : {});
+// Remember the live demo's settings in this browser (ignored where storage is blocked).
+const KEY = 'rmx-refract-preview';
+let saved = null;
+try { saved = JSON.parse(localStorage.getItem(KEY)); } catch {}
+if (saved && typeof saved === 'object') {
+  for (const id of ['bg', 'shape', 'look']) {
+    const el = $(id), old = el.value;
+    if (typeof saved[id] === 'string') el.value = saved[id];
+    if (el.value !== saved[id]) el.value = old;
+  }
+  if (chromium && !urlTier && (saved.tier === 'full' || saved.tier === 'fallback')) tier = $('tiersel').value = saved.tier;
+  $('a-transp').checked = saved.a11y?.[0] === true;
+  $('a-contrast').checked = saved.a11y?.[1] === true;
+  glass.classList.toggle('dark', $('look').value.endsWith('dark'));
+  glass.classList.toggle('pill', $('shape').value === 'pill');
+  glass.classList.toggle('round', $('shape').value === 'round');
+}
+function saveLive() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ bg: $('bg').value, shape: $('shape').value, look: $('look').value, tier, transp, cfg, a11y: [$('a-transp').checked, $('a-contrast').checked] }));
+  } catch {}
+}
 const inst = RC ? RC.attach(glass, { ...look(), ...corners() }) : null;
 shapeGlass();
 if (RC) buildKnobs();
+if (RC && saved && typeof saved === 'object') {
+  // Slider values from last time, only for keys the library still has.
+  for (const s of RC.CONFIG_SPEC) {
+    const v = saved.cfg?.[s.key];
+    if (typeof v !== 'number' || !Number.isFinite(v)) continue;
+    cfg[s.key] = v;
+    $(`k-${s.key}`).value = v;
+    $(`o-${s.key}`).textContent = fmt(s, v);
+  }
+  if (typeof saved.transp === 'number' && saved.transp >= 0 && saved.transp <= 1) transp = saved.transp;
+  syncTransp();
+  snippet();
+  inst?.update(look());
+  shapeGlass();
+}
+for (const t of ['input', 'change', 'click']) document.querySelector('.live').addEventListener(t, () => setTimeout(saveLive));
 $('reset').addEventListener('click', () => { buildKnobs(); inst?.update({ ...look(), ...defaults() }); });
 const setBg = () => { $('stage').style.backgroundImage = `url(img/bg-${$('bg').value}.webp)`; };
 setBg();

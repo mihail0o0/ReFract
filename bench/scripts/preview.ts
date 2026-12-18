@@ -114,6 +114,17 @@ const sq = await build({
   write: false,
 });
 writeFileSync(join(OUT, 'squircle.js'), sq.outputFiles[0]!.text);
+// Figma comparison page: the Figma → ReFract mapping, bundled for the browser.
+const fm = await build({
+  entryPoints: [join(ROOT, 'src/figma.ts')],
+  bundle: true,
+  format: 'iife',
+  globalName: 'FigmaMap',
+  minify: true,
+  write: false,
+});
+writeFileSync(join(OUT, 'figma.js'), fm.outputFiles[0]!.text);
+writeFileSync(join(OUT, 'figma.html'), readFileSync(join(ROOT, 'scripts/figma.html'), 'utf8'));
 
 const profiles = Object.fromEntries(
   ['regular-light', 'regular-dark', 'clear-light'].map((k) => [k, loadProfile(k)]),

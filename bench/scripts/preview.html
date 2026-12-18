@@ -17,6 +17,7 @@ h1{font-size:clamp(32px,5vw,50px);line-height:1.05;font-weight:600;margin:0 0 12
 h2{font-size:30px;line-height:1.1;font-weight:600;margin:56px 0 6px}
 p{margin:0 0 12px;max-width:68ch}
 .soft{color:var(--soft);font-size:14px}
+a{color:var(--blue)}
 .top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px;align-items:center}
 @media(max-width:860px){.top{grid-template-columns:minmax(0,1fr)}}
 .big{font-size:64px;font-weight:600;line-height:1;color:var(--red)}
@@ -81,6 +82,7 @@ select{font:inherit;font-size:16px;width:100%;min-height:44px;padding:0 10px;bor
       <h1>How close is our glass to Apple's?</h1>
       <p>Left of the slider is Apple's real liquid glass, captured in the iOS 26 Simulator. Right of it is ReFract, rendered in Chromium over the exact same background and shape.</p>
       <div class="big" id="mean"></div>
+      <p><a href="figma.html">New: compare Figma's glass with ours →</a></p>
       <p class="soft">Average similarity across all tests (100 = identical). <span id="lmean"></span> <span id="built"></span></p>
     </div>
     <div class="swipebox" id="hero"></div>

@@ -7,7 +7,8 @@
     "score": "tsx scripts/score.ts",
     "backgrounds": "tsx scripts/backgrounds.ts",
     "tune": "tsx scripts/tune.ts",
-    "preview": "tsx scripts/preview.ts"
+    "preview": "tsx scripts/preview.ts",
+    "figma": "tsx scripts/figma.ts"
   },
   "dependencies": {
     "@remenex/refract-core": "workspace:*"

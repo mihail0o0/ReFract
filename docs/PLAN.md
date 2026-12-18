@@ -151,6 +151,21 @@ signed off by the owner.
 
 ---
 
+## Figma compatibility (testing, no plugin yet)
+
+Goal: a glass designed with Figma's Glass effect can be rebuilt in ReFract and
+look the same. Plugins for Figma and Webflow come later.
+
+- [x] Mapping Figma → ReFract (`bench/src/figma.ts`, `FIGMA_MAP`): light angle →
+      light, intensity → rim, refraction → bend, depth → edge, dispersion →
+      dispersion, frost → blur, frame fill → tint; splay not mapped yet
+- [x] Manual comparison page (preview `figma.html`): two Figma exports, settings,
+      swipe / difference view, attributes, downloads a test case
+- [x] Automatic test `pnpm figma` over `bench/figma/<case>/`, scored like the Apple tests
+- [ ] First real cases from the owner → calibrate `FIGMA_MAP` (and decide splay)
+
+---
+
 ## After v0.1
 
 Demo page → Webflow cloneable components → React / Next.js adapters → others

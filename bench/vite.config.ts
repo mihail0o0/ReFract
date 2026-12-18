@@ -7,7 +7,7 @@ export default defineConfig({
   server: { port: 5173, watch: { ignored: ['**/feedback/**', '**/report/**', '**/profiles/**'] } },
   build: {
     rollupOptions: {
-      input: { main: resolve(__dirname, 'index.html'), stage: resolve(__dirname, 'stage.html') },
+      input: { main: resolve(__dirname, 'index.html'), stage: resolve(__dirname, 'stage.html'), figma: resolve(__dirname, 'figma-stage.html') },
     },
   },
 });

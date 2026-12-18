@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReFract vs Figma glass</title>
+<meta name="claude:search" content="A testing page that compares Figma's Glass effect with ReFract: upload a Figma export with and without the glass, enter Figma's glass settings, and swipe between Figma's result and ReFract's live render, with a difference view and the matching rmx-refract attributes. Looks like a tool panel with a big comparison canvas.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1217);--ink:light-dark(#10131a,#e9ecf2);--soft:light-dark(#5b6170,#9aa1b0);--line:light-dark(#e4e6eb,#262b35);--red:light-dark(#c1121f,#ff5a64);--blue:light-dark(#0b4f8a,#6fb0ff);--card:light-dark(#f6f7f9,#161a21)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Literata,Georgia,serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:28px 20px 80px}
+h1{font-size:clamp(30px,4.5vw,46px);line-height:1.05;font-weight:600;margin:0 0 12px}
+h2{font-size:22px;line-height:1.2;font-weight:600;margin:0 0 8px}
+p{margin:0 0 12px;max-width:70ch}
+a{color:var(--blue)}
+.soft{color:var(--soft);font-size:14px}
+code,pre{font-family:ui-monospace,Menlo,monospace;font-size:13px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;margin-top:20px;align-items:start}
+@media(max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+.view{position:sticky;top:12px}
+@media(max-width:900px){.view{position:static}}
+.canvas{overflow:auto;border:1px solid var(--line);border-radius:14px;background:repeating-conic-gradient(var(--card) 0 25%,var(--bg) 0 50%) 0 0/20px 20px;padding:12px;max-height:80vh}
+#fstage{position:relative;margin:0 auto;user-select:none;touch-action:pan-y}
+#fstage .bg{position:absolute;inset:0;background-size:100% 100%}
+#glass{position:absolute}
+#fimg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#fstage .h{position:absolute;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 0 1px #0004;pointer-events:none}
+#fstage .tag{position:absolute;top:8px;font:600 12px/1 system-ui,sans-serif;color:#fff;background:#000a;padding:5px 8px;border-radius:6px;pointer-events:none}
+#fstage .tl{left:8px}#fstage .tr{right:8px}
+#swipe{width:100%;margin-top:10px;accent-color:var(--blue)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex-wrap:wrap}
+.seg button{font:inherit;font-size:14px;min-height:40px;padding:0 14px;border:0;background:none;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.panel{border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px;background:var(--card)}
+label{display:block;font-size:13px;color:var(--soft);margin:10px 0 3px}
+input[type=number],input[type=text],select{font:inherit;font-size:15px;width:100%;min-height:38px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+input[type=file]{font-size:13px;width:100%}
+input[type=color]{width:44px;height:38px;border:1px solid var(--line);border-radius:9px;background:var(--bg);padding:2px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.fill{display:flex;gap:8px;align-items:center}
+.map{font-size:12px;color:var(--soft);font-family:ui-monospace,Menlo,monospace}
+.btn{font:inherit;font-size:15px;min-height:42px;padding:0 16px;border-radius:10px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer;width:100%;margin-top:10px}
+.btn.ghost{background:none;color:var(--ink)}
+pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0 0}
+.empty{padding:60px 20px;text-align:center;color:var(--soft)}
+.msg{font-size:14px;margin-top:8px}.msg.err{color:var(--red)}
+ol{margin:0 0 12px;padding-left:20px;max-width:70ch}
+</style>
+</head>
+<body>
+<main>
+  <p class="soft"><a href="index.html">← ReFract vs Apple</a></p>
+  <h1>Figma glass vs ReFract</h1>
+  <p>Check how close Figma's Glass effect is to ours. Everything runs in your browser; nothing is uploaded anywhere.</p>
+  <ol class="soft">
+    <li>In Figma, put a glass frame over a background. Export the frame <strong>twice at 2×</strong>: once with the glass layer hidden (<em>background</em>), once visible (<em>with glass</em>).</li>
+    <li>Drop both files below. The page finds the glass by itself.</li>
+    <li>Type in the glass settings from Figma's Effects panel and the frame's fill and corners.</li>
+    <li>Swipe, or use <em>Difference</em>: the darker it is, the closer we are.</li>
+    <li>To add it to the automatic test, press <em>Download settings.json</em> and send me that file with the two images.</li>
+  </ol>
+
+  <div class="layout">
+    <div class="view">
+      <div class="seg" role="group" aria-label="View">
+        <button data-mode="swipe" aria-pressed="true">Swipe</button>
+        <button data-mode="diff" aria-pressed="false">Difference</button>
+        <button data-mode="figma" aria-pressed="false">Figma only</button>
+        <button data-mode="ours" aria-pressed="false">ReFract only</button>
+      </div>
+      <div class="canvas" style="margin-top:10px">
+        <div id="fstage"><div class="empty" id="empty">Drop the two Figma exports on the right to start.</div></div>
+      </div>
+      <input type="range" id="swipe" min="0" max="100" value="50" aria-label="Swipe between Figma and ReFract">
+      <p class="soft">Left of the line: Figma. Right: ReFract, rendered live by the library.</p>
+    </div>
+
+    <div>
+      <div class="panel">
+        <h2>1. Figma exports</h2>
+        <label for="f-bg">Background (glass hidden)</label>
+        <input type="file" id="f-bg" accept="image/png,image/jpeg,image/webp">
+        <label for="f-glass">With glass</label>
+        <input type="file" id="f-glass" accept="image/png,image/jpeg,image/webp">
+        <label for="scale">Export scale</label>
+        <select id="scale"><option value="1">1×</option><option value="2" selected>2×</option><option value="3">3×</option><option value="4">4×</option></select>
+        <div class="msg" id="imgmsg"></div>
+      </div>
+
+      <div class="panel">
+        <h2>2. Glass frame</h2>
+        <p class="soft">Position and size in Figma units. Found from the two images; adjust if needed.</p>
+        <div class="row4">
+          <div><label for="bx">X</label><input type="number" id="bx" step="0.5"></div>
+          <div><label for="by">Y</label><input type="number" id="by" step="0.5"></div>
+          <div><label for="bw">W</label><input type="number" id="bw" step="0.5"></div>
+          <div><label for="bh">H</label><input type="number" id="bh" step="0.5"></div>
+        </div>
+        <div class="row2">
+          <div><label for="radius">Corner radius</label><input type="number" id="radius" value="32" min="0"></div>
+          <div><label for="smooth">Corner smoothing %</label><input type="number" id="smooth" value="60" min="0" max="100"></div>
+        </div>
+        <label>Fill (colour and opacity %, 0 = no fill)</label>
+        <div class="fill"><input type="color" id="fill" value="#ffffff" aria-label="Fill colour"><input type="number" id="fillop" value="0" min="0" max="100" aria-label="Fill opacity %"></div>
+      </div>
+
+      <div class="panel">
+        <h2>3. Glass effect (from Figma)</h2>
+        <div id="fields"></div>
+      </div>
+
+      <div class="panel">
+        <h2>ReFract</h2>
+        <label for="tier">Version</label>
+        <select id="tier"><option value="full">Full (real refraction, Chrome/Edge/Arc)</option><option value="fallback">Fallback (Safari, iPhone, Firefox)</option></select>
+        <label>Same glass as Webflow attributes</label>
+        <pre id="snippet"></pre>
+        <label for="title">Test name</label>
+        <input type="text" id="title" placeholder="e.g. blue card, frost 8">
+        <button type="button" class="btn" id="save">Download settings.json</button>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="core.js"></script>
+<script src="squircle.js"></script>
+<script src="figma.js"></script>
+<script>
+{
+const $ = (i) => document.getElementById(i);
+const RC = window.RefractCore, SQ = window.PreviewSquircle, FM = window.FigmaMap;
+
+// Figma's Glass effect controls with Figma's defaults.
+const FIELDS = [
+  { key: 'lightAngle', label: 'Light angle °', value: -45, to: 'light' },
+  { key: 'lightIntensity', label: 'Light intensity %', value: 80, to: 'rim' },
+  { key: 'refraction', label: 'Refraction %', value: 80, to: 'bend' },
+  { key: 'depth', label: 'Depth', value: 20, to: 'edge' },
+  { key: 'dispersion', label: 'Dispersion %', value: 50, to: 'dispersion' },
+  { key: 'frost', label: 'Frost', value: 4, to: 'blur' },
+  { key: 'splay', label: 'Splay %', value: 0, to: null },
+];
+$('fields').innerHTML = FIELDS.map((f) => `<label for="g-${f.key}">${f.label} <span class="map">→ ${f.to ? `rmx-refract-${f.to}` : 'not mapped yet'}</span></label>
+  <input type="number" id="g-${f.key}" value="${f.value}" step="any">`).join('');
+
+let bg = null, fig = null; // { url, img }
+let inst = null, mode = 'swipe';
+const scale = () => Number($('scale').value);
+const num = (id) => Number($(id).value) || 0;
+
+function glassSettings() {
+  const g = Object.fromEntries(FIELDS.map((f) => [f.key, num(`g-${f.key}`)]));
+  return {
+    ...g,
+    fill: num('fillop') > 0 ? $('fill').value : undefined,
+    fillOpacity: num('fillop'),
+    cornerRadius: num('radius'),
+    cornerSmoothing: num('smooth'),
+  };
+}
+const box = () => ({ x: num('bx'), y: num('by'), width: num('bw'), height: num('bh') });
+
+function loadFile(input) {
+  return new Promise((resolve, reject) => {
+    const file = input.files[0];
+    if (!file) return resolve(null);
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => resolve({ url, img, name: file.name });
+    img.onerror = () => reject(new Error(`Could not read ${file.name}`));
+    img.src = url;
+  });
+}
+function pixels(img) {
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0);
+  return ctx.getImageData(0, 0, c.width, c.height);
+}
+
+async function onImages() {
+  const msg = $('imgmsg');
+  msg.className = 'msg'; msg.textContent = '';
+  try {
+    bg = (await loadFile($('f-bg'))) ?? bg;
+    fig = (await loadFile($('f-glass'))) ?? fig;
+  } catch (e) { msg.className = 'msg err'; msg.textContent = e.message; return; }
+  if (!bg || !fig) { msg.textContent = bg ? 'Now add the export with the glass.' : 'Now add the background export.'; return; }
+  if (bg.img.naturalWidth !== fig.img.naturalWidth || bg.img.naturalHeight !== fig.img.naturalHeight) {
+    msg.className = 'msg err';
+    msg.textContent = `The two images differ in size (${bg.img.naturalWidth}×${bg.img.naturalHeight} vs ${fig.img.naturalWidth}×${fig.img.naturalHeight}). Export both from the same frame.`;
+    return;
+  }
+  const found = FM.findGlassBox(pixels(bg.img), pixels(fig.img), scale());
+  if (found) {
+    $('bx').value = found.x; $('by').value = found.y; $('bw').value = found.width; $('bh').value = found.height;
+    msg.textContent = `Glass found: ${found.width}×${found.height} at ${found.x}, ${found.y}.`;
+  } else {
+    msg.className = 'msg err';
+    msg.textContent = 'Could not find the glass (the images look the same). Type its position and size below.';
+  }
+  build();
+}
+
+function build() {
+  if (!bg || !fig) return;
+  const s = scale();
+  const W = bg.img.naturalWidth / s, H = bg.img.naturalHeight / s;
+  const st = $('fstage');
+  st.style.width = `${W}px`; st.style.height = `${H}px`;
+  st.innerHTML = `<div class="bg" style="background-image:url(${bg.url})"></div><div id="glass"></div>
+    <img id="fimg" src="${fig.url}" alt="Figma export with glass"><div class="h"></div>
+    <span class="tag tl">Figma</span><span class="tag tr">ReFract</span>`;
+  inst?.destroy();
+  inst = null;
+  render();
+}
+
+function render() {
+  if (!bg || !fig) return;
+  const el = $('glass');
+  const b = box();
+  Object.assign(el.style, { left: `${b.x}px`, top: `${b.y}px`, width: `${b.width}px`, height: `${b.height}px` });
+  const g = glassSettings();
+  const opts = { ...FM.figmaToOptions(g), tier: $('tier').value };
+  SQ.applySquircle(el, g.cornerRadius, opts.cornerSmoothing);
+  if (inst) inst.update(opts);
+  else inst = RC.attach(el, opts);
+  $('snippet').textContent = `<div ${FM.figmaToAttributes(g).join('\n     ')}>…</div>`;
+  view();
+}
+
+function view() {
+  const img = $('fimg'), h = document.querySelector('#fstage .h');
+  if (!img) return;
+  const v = Number($('swipe').value);
+  img.style.display = mode === 'ours' ? 'none' : '';
+  img.style.mixBlendMode = mode === 'diff' ? 'difference' : 'normal';
+  img.style.clipPath = mode === 'swipe' ? `inset(0 ${100 - v}% 0 0)` : 'none';
+  h.style.display = mode === 'swipe' ? '' : 'none';
+  h.style.left = `${v}%`;
+  $('swipe').disabled = mode !== 'swipe';
+  for (const t of document.querySelectorAll('#fstage .tag')) t.style.display = mode === 'swipe' ? '' : 'none';
+}
+
+$('f-bg').addEventListener('change', onImages);
+$('f-glass').addEventListener('change', onImages);
+$('scale').addEventListener('change', onImages);
+$('swipe').addEventListener('input', view);
+for (const b of document.querySelectorAll('[data-mode]')) {
+  b.addEventListener('click', () => {
+    mode = b.dataset.mode;
+    for (const x of document.querySelectorAll('[data-mode]')) x.setAttribute('aria-pressed', String(x === b));
+    view();
+  });
+}
+for (const el of document.querySelectorAll('.panel input:not([type=file]):not(#title), #tier')) {
+  el.addEventListener('input', render);
+}
+$('snippet').textContent = `<div ${FM.figmaToAttributes(glassSettings()).join('\n     ')}>…</div>`;
+
+$('save').addEventListener('click', () => {
+  const data = {
+    title: $('title').value || undefined,
+    scale: scale(),
+    box: bg && fig ? box() : undefined,
+    glass: glassSettings(),
+  };
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2) + '\n'], { type: 'application/json' }));
+  a.download = 'settings.json';
+  a.click();
+});
+}
+</script>
+</body>
+</html>

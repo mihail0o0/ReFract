@@ -51,27 +51,38 @@ export interface Box {
 }
 
 /**
- * How Figma's numbers turn into ours. First guesses; the automatic Figma test
- * scores them so they can be calibrated once real cases are in.
+ * How Figma's numbers turn into ours, calibrated on the Figma cases in
+ * bench/figma/ (office case: 84 → 92). Re-run `pnpm figma` as cases are added.
  */
 export const FIGMA_MAP = {
   /** Added to Figma's light angle to get ours (both: −45 = top-left). */
   angleOffset: 0,
   /** Our rim (0–1) per unit of Figma light intensity. */
-  rimPerIntensity: 1,
+  rimPerIntensity: 0.4,
   /** Our bend (0–1) per unit of Figma refraction. */
-  bendPerRefraction: 1,
+  bendPerRefraction: 1.1,
   /** Our edge width (px) per unit of Figma depth. */
-  edgePerDepth: 1,
+  edgePerDepth: 0.7,
   /** Our dispersion per unit of Figma dispersion. */
-  dispersionPerDispersion: 1,
+  dispersionPerDispersion: 0.1,
   /** Our blur (px) per unit of Figma frost (Figma blur radii are about twice CSS blur). */
   blurPerFrost: 0.5,
   /** Backdrop colour handling: Figma's glass does not boost colour or light. */
   saturation: 1,
   brightness: 1,
+  /** Figma's fill reads darker than its colour: a white 40 % fill mixes in
+   * rgb ≈ 217, not 255 (measured on the office case). Fill RGB is scaled by this. */
+  fillShade: 0.85,
 };
 export type FigmaMap = typeof FIGMA_MAP;
+
+/** A hex colour with its RGB scaled by k (0–1), as #rrggbb. Unreadable colours pass through. */
+export function shade(hex: string, k: number): string {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return hex;
+  const h = m[1]!.length === 3 ? [...m[1]!].map((c) => c + c).join('') : m[1]!;
+  return '#' + [0, 2, 4].map((i) => Math.round(parseInt(h.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+}
 
 /** 0–1 from either 0–1 or 0–100 (%). */
 export function unit(v: number | undefined): number {
@@ -104,7 +115,7 @@ export function figmaToOptions(g: FigmaGlass, map: FigmaMap = FIGMA_MAP): Attach
     dispersion: cfg('dispersion', unit(g.dispersion) * map.dispersionPerDispersion),
     blur: cfg('blur', g.frost * map.blurPerFrost),
     shadow: 0,
-    tint: fillOpacity > 0 ? g.fill! : null,
+    tint: fillOpacity > 0 ? shade(g.fill!, map.fillShade) : null,
     cornerRadius: g.cornerRadius,
     cornerSmoothing: unit(g.cornerSmoothing),
     params,

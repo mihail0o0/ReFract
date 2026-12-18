@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { figmaToAttributes, figmaToOptions, findGlassBox, unit, type FigmaGlass } from './figma';
+import { FIGMA_MAP, figmaToAttributes, figmaToOptions, findGlassBox, shade, unit, type FigmaGlass } from './figma';
+
+// Plain 1:1 mapping, to test the mechanics apart from the calibrated factors.
+const ONE = { ...FIGMA_MAP, rimPerIntensity: 1, bendPerRefraction: 1, edgePerDepth: 1, dispersionPerDispersion: 1, fillShade: 1 };
 
 const DEFAULTS: FigmaGlass = {
   lightAngle: -45,
@@ -22,7 +25,7 @@ describe('Figma glass → ReFract', () => {
   });
 
   it("maps Figma's defaults onto our settings", () => {
-    const o = figmaToOptions(DEFAULTS);
+    const o = figmaToOptions(DEFAULTS, ONE);
     expect(o).toMatchObject({ preset: 'clear', light: -45, rim: 0.8, bend: 0.8, edge: 20, dispersion: 0.5, blur: 2, shadow: 0 });
     expect(o.cornerSmoothing).toBe(0.6);
     expect(o.tint).toBeNull();
@@ -30,10 +33,17 @@ describe('Figma glass → ReFract', () => {
   });
 
   it('turns the frame fill into tint and frost', () => {
-    const o = figmaToOptions({ ...DEFAULTS, fill: '#0055ff', fillOpacity: 30 });
+    const o = figmaToOptions({ ...DEFAULTS, fill: '#0055ff', fillOpacity: 30 }, ONE);
     expect(o.tint).toBe('#0055ff');
     expect(o.params?.tintAmount).toBe(0.3);
-    expect(figmaToAttributes({ ...DEFAULTS, fill: '#0055ff', fillOpacity: 30 })).toContain('rmx-refract-tint="#0055ff"');
+    expect(figmaToAttributes({ ...DEFAULTS, fill: '#0055ff', fillOpacity: 30 }, ONE)).toContain('rmx-refract-tint="#0055ff"');
+  });
+
+  it("darkens the fill the way Figma's glass shows it", () => {
+    expect(shade('#ffffff', 0.85)).toBe('#d9d9d9');
+    expect(shade('#fff', 0.5)).toBe('#808080');
+    expect(shade('red', 0.5)).toBe('red');
+    expect(figmaToOptions({ ...DEFAULTS, fill: '#ffffff', fillOpacity: 40 }).tint).toBe('#d9d9d9');
   });
 
   it('finds the glass from the difference between the two exports', () => {

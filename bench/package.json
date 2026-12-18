@@ -8,7 +8,8 @@
     "backgrounds": "tsx scripts/backgrounds.ts",
     "tune": "tsx scripts/tune.ts",
     "preview": "tsx scripts/preview.ts",
-    "figma": "tsx scripts/figma.ts"
+    "figma": "tsx scripts/figma.ts",
+    "figma:tune": "tsx scripts/figma-tune.ts"
   },
   "dependencies": {
     "@remenex/refract-core": "workspace:*"

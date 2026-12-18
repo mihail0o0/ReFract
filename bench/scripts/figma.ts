@@ -53,6 +53,7 @@ for (const id of ids) {
     const r = cropOf(c.scene, c.device);
     const s = c.scale;
     const [x, y, w, h] = [r.x * s, r.y * s, r.width * s, r.height * s].map(Math.round) as [number, number, number, number];
+    writeFileSync(join(OUT, `${id}${tier === 'fallback' ? '-fallback' : ''}-ours.png`), encodePng(ours));
     writeFileSync(join(OUT, `${id}${tier === 'fallback' ? '-fallback' : ''}.png`), encodePng(strip([crop(c.figma, x, y, w, h), crop(ours, x, y, w, h), heatmap])));
     rows.push({ id, score: score.score, edge: score.regions.edge.ssim, interior: score.regions.interior.ssim });
     const b = c.box;

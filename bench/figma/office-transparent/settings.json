@@ -1,0 +1,23 @@
+{
+    "title": "Office, more transparent",
+    "scale": 1,
+    "box": {
+        "x": 55,
+        "y": 229,
+        "width": 500,
+        "height": 600
+    },
+    "glass": {
+        "lightAngle": -45,
+        "lightIntensity": 80,
+        "refraction": 80,
+        "depth": 75,
+        "dispersion": 50,
+        "frost": 4,
+        "splay": 0,
+        "fill": "#ffffff",
+        "fillOpacity": 40,
+        "cornerRadius": 32,
+        "cornerSmoothing": 60
+    }
+}

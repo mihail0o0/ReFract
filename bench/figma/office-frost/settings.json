@@ -1,0 +1,23 @@
+{
+  "title": "Office, stronger frost. Frost 9 and fill 50% are ESTIMATED from the image (the settings sent matched the transparent case); replace with the real values",
+  "scale": 1,
+  "box": {
+    "x": 55,
+    "y": 229,
+    "width": 500,
+    "height": 600
+  },
+  "glass": {
+    "lightAngle": -45,
+    "lightIntensity": 80,
+    "refraction": 80,
+    "depth": 75,
+    "dispersion": 50,
+    "frost": 9,
+    "splay": 0,
+    "fill": "#ffffff",
+    "fillOpacity": 50,
+    "cornerRadius": 32,
+    "cornerSmoothing": 60
+  }
+}
